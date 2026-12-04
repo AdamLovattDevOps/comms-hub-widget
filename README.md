@@ -8,6 +8,8 @@ promised ("on it", "will check") but haven't delivered yet. Unread channels with
 - Optional Claude triage (✦ sort) scores each item for "needs my action" using headless `claude -p --model haiku`
 - Behind it: a small local Node server with a keyboard-first web UI on `http://localhost:4777` (Slack, mail, Teams, calendar, files, Jira)
 
+![How it works: sources feed a local Node hub, which serves the widget, web UI, CLI and Claude Code](docs/how-it-works.svg)
+
 **Sources are your choice.** Use Slack only, Microsoft 365 only, Jira only, or any combination. Tabs and widget
 rows for sources you leave off don't appear.
 
