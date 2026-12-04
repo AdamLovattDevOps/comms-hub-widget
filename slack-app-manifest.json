@@ -1,0 +1,38 @@
+{
+  "display_information": { "name": "Comms Hub" },
+  "oauth_config": {
+    "scopes": {
+      "user": [
+        "channels:history", "channels:read", "channels:write", "channels:write.invites", "channels:write.topic",
+        "groups:history", "groups:read", "groups:write", "groups:write.invites", "groups:write.topic",
+        "im:history", "im:read", "im:write", "im:write.topic",
+        "mpim:history", "mpim:read", "mpim:write", "mpim:write.topic",
+        "chat:write", "files:read", "files:write",
+        "reactions:read", "reactions:write", "emoji:read",
+        "pins:read", "pins:write", "stars:read", "stars:write",
+        "bookmarks:read", "bookmarks:write", "reminders:read", "reminders:write",
+        "links:read", "links:write", "search:read",
+        "users:read", "users:read.email", "users:write",
+        "users.profile:read", "users.profile:write",
+        "usergroups:read", "usergroups:write",
+        "dnd:read", "dnd:write", "team:read"
+      ]
+    }
+  },
+  "settings": {
+    "event_subscriptions": {
+      "user_events": [
+        "message.channels", "message.groups", "message.im", "message.mpim",
+        "reaction_added", "reaction_removed",
+        "pin_added", "pin_removed", "star_added", "star_removed",
+        "channel_created", "channel_rename", "channel_archive", "channel_unarchive",
+        "group_rename", "group_archive", "group_unarchive", "im_created",
+        "member_joined_channel", "member_left_channel",
+        "file_shared", "emoji_changed", "user_change", "dnd_updated_user"
+      ]
+    },
+    "socket_mode_enabled": true,
+    "org_deploy_enabled": false,
+    "token_rotation_enabled": false
+  }
+}

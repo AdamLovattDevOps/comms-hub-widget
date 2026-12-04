@@ -1,0 +1,1152 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>slack</title>
+<style>
+/* low-contrast, warm palette: no pure black or white, muted accents */
+:root{--c0:#8fae8b;--c1:#c2a878;--c2:#82a3c2;--c3:#b48ead;--c4:#88b5b0;--c5:#c98a84;--c6:#a3a3d1;--c7:#c69a6d;--bg:#1e1f22;--fg:#aeaaa2;--dim:#6c6964;--faint:#2e2f33;--hi:#d9d4ca;--acc:#8fae8b;--thr:#c2a878;--sel:#26272b;--err:#c98a84}
+@media (prefers-color-scheme:light){:root{--c0:#4f7a4b;--c1:#8a6a2f;--c2:#3f6a91;--c3:#7d5578;--c4:#3d7a73;--c5:#a5544c;--c6:#5a5a9a;--c7:#94602e;--bg:#f2efe8;--fg:#45433f;--dim:#8f8b84;--faint:#e0dcd3;--hi:#2a2926;--acc:#4f7a4b;--thr:#8a6a2f;--sel:#e8e4dc;--err:#a5544c}}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+/* optional: drop your own licensed SegUIVar.ttf into public/fonts/ (not shipped); falls back to system font */
+@font-face{font-family:"Segoe UI Variable";src:url(/fonts/SegUIVar.ttf) format("truetype");font-weight:100 900}
+body{-webkit-font-smoothing:antialiased;background:var(--bg);color:var(--fg);font:14px/1.6 "Segoe UI Variable","Segoe UI",system-ui,sans-serif;display:grid;grid-template:1fr auto/360px 1fr}
+a{color:inherit}
+input,textarea{background:none;border:0;color:var(--hi);font:inherit;outline:0}
+/* Every text box gets breathing room and a real border for focus, so new popups look right by default. */
+input:not([type=file]),textarea{padding:4px 8px;border:1px solid transparent;border-radius:4px}
+::placeholder{color:var(--dim)}
+::-webkit-scrollbar{width:6px}::-webkit-scrollbar-thumb{background:var(--faint)}
+
+#list{display:flex;flex-direction:column;border-right:1px solid var(--faint);min-height:0}
+#tabs{display:flex;border-bottom:1px solid var(--faint)}
+#tabs span{flex:1;text-align:center;padding:7px 0;color:var(--dim);cursor:pointer;user-select:none;border-bottom:2px solid transparent}
+#tabs span.on{color:var(--hi);border-bottom-color:var(--acc)}
+#tabs i{font-style:normal;color:var(--acc);margin-left:4px}
+#main,#mmain,#xmain{grid-column:2;grid-row:1}
+#mmain,#mlh,#mrows,#msignin,#xmain,#xlh,#xrows{display:none}
+body:not(.mode-slack) #main,body:not(.mode-slack) #lh,body:not(.mode-slack) #rows{display:none}
+body.mode-teams #xmain,body.mode-cal #xmain,body.mode-files #xmain,body.mode-jira #xmain,body.mode-teams #xlh,body.mode-cal #xlh,body.mode-files #xlh,body.mode-jira #xlh{display:flex}
+body.mode-teams #xrows,body.mode-cal #xrows,body.mode-files #xrows,body.mode-jira #xrows{display:block}
+#xrows{overflow-y:auto;flex:1}#xlh{border-bottom:1px solid var(--faint)}#xq{padding:9px 14px;flex:1}
+#xmain{flex-direction:column;min-width:0;min-height:0}
+#xhead{padding:9px 22px;border-bottom:1px solid var(--faint);display:flex;gap:10px;white-space:nowrap;overflow:hidden;color:var(--hi)}
+#xhead .k{color:var(--dim)}
+#xbar{display:flex;gap:2px;padding:4px 16px;border-bottom:1px solid var(--faint);font-size:12px}
+#xbar:empty{display:none}
+#xbar span,#mbar span{color:var(--dim);cursor:pointer;padding:1px 8px}#xbar span:hover{background:var(--sel);color:var(--hi)}
+#xbar b{font-weight:normal;color:var(--acc)}
+#xbody{flex:1;overflow-y:auto;padding:10px 0}
+#xin{display:flex;align-items:flex-start;border-top:1px solid var(--faint);padding:0 18px}
+#xpr{padding:9px 0;color:var(--acc)}#xtxt{flex:1;padding:9px 10px;border:0;resize:none;height:38px}
+.xsep{color:var(--dim);font-size:12px;padding:10px 14px 3px;border-top:1px solid var(--faint)}
+.xsep:first-child{border-top:0}
+.row.ev .t2{color:var(--dim);flex:none;width:11ch}
+.row.ev.allday .n{color:var(--dim)}
+.row.ev.past{opacity:.5}.row.ev.dead .n{text-decoration:line-through;color:var(--dim)}
+.row.ev.unread .g{color:var(--acc)}
+.cal{padding:6px 22px;display:flex;flex-direction:column;gap:6px}
+.cal .k{color:var(--dim);display:inline-block;width:8ch}
+.cal .att span.r-declined{text-decoration:line-through;opacity:.6}.cal .att span.r-none{opacity:.75}
+.cal .pv{white-space:pre-wrap;color:var(--fg);border-left:2px solid var(--faint);padding-left:12px;margin-top:8px;font:inherit}
+.cal.form label{display:flex;align-items:center}.cal.form input{border-bottom:1px solid var(--faint);padding:3px 4px;flex:1;max-width:44ch;color-scheme:dark light}
+.tr{color:var(--dim)}
+.row .rsvpq{color:var(--thr)}
+.row.jr .jk{flex:none}.row .hi-p{color:var(--c5)}
+.jf{display:flex;flex-wrap:wrap;gap:6px;padding:4px 18px 10px;font-size:12px}
+.jf label{border:1px solid var(--faint);border-radius:12px;padding:2px 10px;cursor:pointer;color:var(--dim);user-select:none}
+.jf label:hover{border-color:var(--dim)}.jf label.on{border-color:var(--c2);color:var(--hi);background:color-mix(in srgb,var(--c2) 12%,transparent)}
+.jf input{display:none}.jf .clr{color:var(--c2);cursor:pointer;padding:2px 6px}
+.row .men{color:var(--c1)}
+.kb{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;padding:4px 18px 20px;align-items:start}
+.kh{color:var(--hi);font-size:12px;padding:4px 2px 8px;position:sticky;top:-10px;background:var(--bg)}
+.card{background:var(--sel);border-left:3px solid var(--acc);padding:6px 9px;margin-bottom:6px;cursor:pointer;font-size:13px}
+.card:hover{background:var(--faint)}.card.unread .cs{color:var(--hi)}
+.card .ck{display:flex;justify-content:space-between;gap:8px;font-size:12px}.card .ck .k{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .cs{margin:2px 0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}.card .k{color:var(--dim);font-size:12px}
+.jd{padding:4px 22px 30px;max-width:110ch}.jd .meta{margin-bottom:3px}.jd .k{color:var(--dim)}
+.jd .tx{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.st-new{color:var(--c2)!important}.st-indeterminate{color:var(--c1)!important}.st-done{color:var(--c0)!important}
+.jd .desc{margin:12px 0;border-left:2px solid var(--faint);padding-left:12px}
+.jc{margin:10px 0;padding-left:12px;border-left:2px solid var(--faint)}
+.x hr{border:0;border-top:1px solid var(--faint);margin:8px 0}.x ul.tasks{list-style:none;padding-left:0}
+.wk{padding:0 14px 20px;min-width:640px}
+.wkh{display:grid;grid-template-columns:5ch repeat(7,minmax(0,1fr));position:sticky;top:-10px;background:var(--bg);z-index:3;border-bottom:1px solid var(--faint);padding-top:10px}
+.wkh>div{padding:4px 6px;color:var(--dim);font-size:12px;min-width:0}.wkh>div.today{color:var(--hi)}
+.wkh .ad{font-size:11px;color:var(--fg);background:var(--sel);padding:0 4px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.wkb{display:grid;grid-template-columns:5ch repeat(7,minmax(0,1fr));position:relative}
+.hrs{position:relative}.hrs div{position:absolute;right:6px;color:var(--dim);font-size:11px;line-height:1;transform:translateY(-50%)}
+.wkb .day{position:relative;border-left:1px solid var(--faint)}.wkb .day.today{background:color-mix(in srgb,var(--sel) 60%,transparent)}
+.wkb .hl{border-top:1px solid color-mix(in srgb,var(--faint) 60%,transparent)}
+.blk{position:absolute;background:var(--sel);border-left:3px solid var(--acc);color:var(--fg);font-size:12px;line-height:16px;padding:3px 6px;overflow:hidden;cursor:pointer;z-index:1;text-align:left;border-radius:2px}
+.blk .bt{color:var(--dim);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.blk .bs{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.blk .bx{display:none}
+.blk:hover{height:auto!important;z-index:5;min-width:220px;color:var(--hi);background:var(--faint);box-shadow:0 4px 14px rgba(0,0,0,.35)}
+.blk:hover .bs{-webkit-line-clamp:unset!important;display:block}
+.blk:hover .bx{display:block}
+.wkb .day:nth-last-child(-n+2) .blk:hover{right:0;left:auto!important}
+.blk.tent{background:repeating-linear-gradient(135deg,var(--sel) 0 6px,transparent 6px 12px)}
+.blk.dead{opacity:.45;text-decoration:line-through}
+.nowl{position:absolute;left:0;right:0;border-top:2px solid var(--c5);z-index:2}
+.nowl::before{content:'';position:absolute;left:-4px;top:-5px;width:8px;height:8px;border-radius:50%;background:var(--c5)}
+#xbody:has(.wk){overflow-x:auto}
+/* rich text: terminal-style colour coding */
+.x b,.x strong,.rich b,.rich strong{color:var(--hi);font-weight:600}
+.x i,.x em{color:var(--c6)}
+.x s,.x del{color:var(--dim)}
+.x code{color:var(--c1)}.x pre{color:var(--c1)}
+.x a{color:var(--c2);text-decoration:underline;text-decoration-color:var(--faint);text-underline-offset:3px}
+.x .q,.x blockquote{display:block;color:var(--dim);border-left:2px solid var(--faint);padding-left:10px;margin:2px 0}
+.x .mention{color:var(--c1)}.x .mention.me{color:var(--bg);background:var(--c1);padding:0 3px}
+.x .chan{color:var(--c4)}
+.x ul,.x ol{padding-left:2.5ch;margin:2px 0}.x p{margin:0 0 4px}
+.x h1,.x h2,.x h3{font-size:inherit;color:var(--c0)}
+.x table{border-collapse:collapse;margin:4px 0}.x td,.x th{border:1px solid var(--faint);padding:2px 8px}
+.x img{max-width:min(480px,100%);display:block;margin:4px 0}
+.mbox{display:flex;gap:2px;padding:4px 10px;border-bottom:1px solid var(--faint);font-size:12px;flex-wrap:wrap}
+.mbox span{color:var(--dim);cursor:pointer;padding:1px 8px}.mbox span.on{color:var(--hi);background:var(--sel)}
+.mbox .fld{margin-left:auto;color:var(--c2)}
+.rsvp{display:flex;gap:8px;align-items:center;margin-top:8px}.rsvp .k{color:var(--thr)}
+#fov .r .g{width:auto}#fov .r .cnt{margin-left:auto;color:var(--acc)}
+body.mode-mail #mmain,body.mode-mail #mlh{display:flex}
+body.mode-mail #mrows,body.mode-mail #msignin{display:block}
+#mrows{overflow-y:auto;flex:1}
+#mlh{border-bottom:1px solid var(--faint)}#mq{padding:9px 14px;flex:1}
+.row .cnt{font-style:normal;color:var(--dim)}
+.row .pv{color:var(--dim);opacity:.75}
+.row.unread .p{color:var(--fg)}
+.btn{color:var(--acc);border:1px solid var(--faint);padding:4px 12px;cursor:pointer}.btn:hover{border-color:var(--acc)}
+.code{color:var(--hi);font-size:20px;letter-spacing:.15em;font-weight:normal}
+#mmain{flex-direction:column;min-width:0;min-height:0}
+#mhead{padding:9px 22px;border-bottom:1px solid var(--faint);display:flex;gap:10px;white-space:nowrap;overflow:hidden;color:var(--hi)}
+#mhead .k,.em .k{color:var(--dim)}
+#mbar{display:flex;gap:2px;padding:4px 16px;border-bottom:1px solid var(--faint);font-size:12px}
+#mbar span{color:var(--dim);cursor:pointer;padding:1px 8px}#mbar span:hover{background:var(--sel);color:var(--hi)}
+#mbar b{font-weight:normal;color:var(--acc)}
+#mbody{flex:1;overflow-y:auto;padding:6px 0 30px}
+.em{padding:10px 22px;border-bottom:1px solid var(--faint)}
+.em .eh{cursor:default}.em:not(.open) .eh{cursor:pointer}.em:not(.open):hover{background:var(--sel)}
+.em .w{color:var(--dim)}.em .u{color:var(--acc)}
+.em .en{color:var(--dim)}.em.open .eh{cursor:pointer}
+.eday{padding:14px 22px 4px;color:var(--dim);font-size:12px;letter-spacing:.04em;text-transform:lowercase}
+.esum{position:sticky;top:0;z-index:2;background:var(--bg);padding:10px 22px;border-bottom:1px solid var(--faint);border-left:3px solid var(--dim)}
+.esum.you{border-left-color:var(--thr)}.esum b{color:var(--hi);font-weight:normal}.esum .k{font-size:12px;margin-top:2px}
+.em.last{border-left:3px solid var(--acc);background:color-mix(in srgb,var(--sel) 60%,transparent)}
+.elat{color:var(--bg);background:var(--acc);padding:0 6px;border-radius:3px;font-size:11px}
+.em .k{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.em iframe{width:100%;max-width:110ch;border:0;margin-top:10px;display:block;min-height:40px}
+body.orig .em iframe{border-radius:2px}
+.em .fs{margin-top:8px}
+#mcomp{display:none;flex-direction:column;border-top:1px solid var(--faint);padding:6px 22px 8px;position:relative}
+#mcomp.show{display:flex}
+#mcomp .lab{color:var(--thr);font-size:12px;padding:2px 0}
+#mtorow{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:3px 0}
+#mtorow .k{color:var(--dim)}#mto{flex:1;min-width:16ch}
+#msubj{padding:4px 8px;border-bottom:1px solid var(--faint);margin-bottom:4px;width:100%}
+#mtxt{min-height:90px;max-height:40vh;resize:vertical;padding:10px 12px;margin:4px 0 8px;width:100%;line-height:1.45;border:1px solid var(--faint);border-radius:4px;scroll-padding-bottom:10px}
+/* Focus = border colour, never an inset outline over the text. #txt/#xtxt show focus on their #in/#xin wrapper instead. */
+body:not(.classic) :is(input,textarea):not(#txt,#xtxt):focus-visible{outline:0;border-color:var(--c2)}
+body:not(.classic) :is(#txt,#xtxt):focus-visible{outline:0}
+#mfoot{display:flex;gap:14px;align-items:center;font-size:12px;color:var(--dim)}
+#mfoot span{cursor:pointer}#mfoot span:hover{color:var(--hi)}#msend{color:var(--acc)!important}#msend.armed{color:var(--hi)!important;font-weight:600}
+#mfiles .f{color:var(--fg)}#mfiles b{font-weight:normal;cursor:pointer;color:var(--dim)}
+#mac{position:absolute;bottom:100%;left:22px;background:var(--bg);border:1px solid var(--faint);min-width:300px;display:none}
+#mac.show{display:block}#mac div{padding:3px 10px;cursor:pointer}#mac div.sel{background:var(--sel)}#mac .k{color:var(--dim)}
+#lh{display:flex;border-bottom:1px solid var(--faint)}
+#q{padding:9px 14px;flex:1;min-width:0}
+#newbtn{padding:9px 14px;color:var(--acc);cursor:pointer;white-space:nowrap;user-select:none}
+#newbtn:hover{background:var(--sel)}
+#abtn,#nbtn{padding:9px 0 9px 10px;color:var(--dim);cursor:pointer;user-select:none}
+#abtn:hover,#nbtn:hover{color:var(--hi)}#nbtn.on{color:var(--acc)}
+#rows{overflow-y:auto;flex:1}
+.row{padding:7px 14px 7px 12px;cursor:pointer;border-left:2px solid transparent}
+.row.sel{background:var(--sel);border-left-color:var(--dim)}
+.focus-list .row.sel{border-left-color:var(--acc)}
+.row .l1{display:flex;gap:8px;white-space:nowrap}
+.row .g{color:var(--dim);width:1ch;flex:none}
+.row .n{overflow:hidden;text-overflow:ellipsis;flex:1}
+.row .t{color:var(--dim)}
+.row .p{color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:calc(1ch + 8px)}
+.row.thread .g{color:var(--thr)}
+.row.thread .n i{color:var(--dim);font-style:normal}
+.row.unread .n{color:var(--hi);font-weight:500}
+.row.unread .t{color:var(--acc)}
+
+#main{display:flex;flex-direction:column;min-width:0;min-height:0}
+#head{padding:9px 18px;border-bottom:1px solid var(--faint);display:flex;gap:10px;white-space:nowrap;overflow:hidden}
+#head .k{color:var(--dim)}#head .th{color:var(--thr)}
+#msgs{flex:1;overflow-y:auto;overflow-x:hidden;padding:10px 0}
+.day{color:var(--dim);text-align:center;margin:14px 0 6px;font-size:12px}
+.m{display:grid;grid-template-columns:5ch 15ch 1fr;gap:0 14px;padding:2px 22px;border-left:2px solid transparent}
+.m.cont{padding-top:0}
+.m.cur{background:var(--sel)}
+.focus-msgs .m.cur{border-left-color:var(--acc)}
+.m .w{color:var(--dim)}
+.m .u{color:var(--acc);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.m.me .u{color:var(--dim)}
+.m .x{max-width:96ch;white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}
+.m .x code{background:var(--faint);padding:0 3px}
+.m .x pre{background:var(--faint);padding:4px 8px;margin:2px 0}
+.m .tl{grid-column:3;color:var(--thr);cursor:pointer;font-size:12px}
+.m .tl:hover{text-decoration:underline}
+.thread .m.reply{border-left-color:var(--faint)}
+.thread .m.reply.cur{border-left-color:var(--acc)}
+.sep{color:var(--dim);padding:8px 18px 4px calc(5ch + 15ch + 42px);font-size:12px}
+.empty{color:var(--dim);padding:40px;text-align:center}
+
+#in{display:flex;align-items:flex-start;border-top:1px solid var(--faint);padding:0 18px}
+#in .pr{padding:9px 0;color:var(--acc);white-space:nowrap}
+#in.th .pr{color:var(--thr)}
+#txt{flex:1;padding:9px 10px;border:0;resize:none;height:38px;max-height:200px}
+
+#bar{grid-column:1/-1;display:flex;gap:18px;padding:3px 14px;border-top:1px solid var(--faint);color:var(--dim);font-size:12px;white-space:nowrap}
+#bar .sp{flex:1}
+#bar .on{color:var(--acc)}#bar .off{color:var(--err)}
+
+.ov{position:fixed;inset:0;background:color-mix(in srgb,var(--bg) 70%,transparent);display:none;align-items:flex-start;justify-content:center;padding-top:14vh}
+.ov.show{display:flex}
+.box{background:var(--bg);border:1px solid var(--faint);width:min(520px,calc(100vw - 32px));max-height:60vh;display:flex;flex-direction:column}
+.box .to{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:9px 14px;border-bottom:1px solid var(--faint)}
+.box .to .lab{color:var(--dim)}
+.chip{color:var(--acc)}.chip::after{content:","}
+.box .to input{flex:1;min-width:10ch}
+.box .res{overflow-y:auto}
+.box .r{padding:5px 14px;display:flex;gap:8px;cursor:pointer}
+.box .r .g{color:var(--dim);width:1ch}
+.box .r.sel{background:var(--sel)}
+.nstart{color:var(--acc);cursor:pointer;display:none;border-top:1px solid var(--faint);padding:7px 14px}.nstart:hover{background:var(--sel)}
+.box .hint{color:var(--dim);padding:6px 14px;border-top:1px solid var(--faint);font-size:12px}
+.rx{grid-column:3;display:flex;flex-wrap:wrap;gap:4px;margin:2px 0}
+.rx span{border:1px solid var(--faint);padding:0 6px;cursor:pointer;font-size:12px;color:var(--dim)}
+.rx span.mine{border-color:var(--acc);color:var(--fg)}
+.rx span:hover{border-color:var(--dim)}
+.m{position:relative}
+.m .bar{position:absolute;right:14px;top:-12px;display:none;background:var(--bg);border:1px solid var(--faint);z-index:2}
+.m:hover .bar,.focus-msgs .m.cur .bar{display:flex}
+.m .bar span{padding:1px 7px;cursor:pointer;color:var(--dim)}
+.m .bar span:hover{background:var(--sel);color:var(--hi)}
+.m .bar span.warn{color:var(--err)}
+.m .bar i{border-left:1px solid var(--faint);margin:3px 0}
+.m .ed{color:var(--dim);font-size:11px}
+#in.edit .pr{color:var(--thr)}
+#ebtn:hover{color:var(--hi)}
+#ebtn{padding:9px 0 9px 10px;color:var(--dim);cursor:pointer;user-select:none}
+.fs{grid-column:3;display:flex;flex-wrap:wrap;gap:8px;margin:4px 0}
+.fs img{max-height:280px;max-width:min(480px,100%);border:1px solid var(--faint);cursor:zoom-in;display:block}
+.fs a.f{color:var(--fg);text-decoration:none;border:1px solid var(--faint);padding:2px 8px}
+.fs a.f:hover{border-color:var(--dim)}
+#lightbox{position:fixed;inset:0;background:rgba(0,0,0,.9);display:none;align-items:center;justify-content:center;cursor:zoom-out;z-index:10}
+#lightbox.show{display:flex}#lightbox img{max-width:95vw;max-height:95vh}
+#pend{display:none;gap:8px;padding:8px 18px 0;border-top:1px solid var(--faint);flex-wrap:wrap}
+#pend.show{display:flex}
+#pend div{position:relative;border:1px solid var(--faint)}
+#pend img{height:64px;display:block}
+#pend span.f{display:block;padding:20px 10px;color:var(--fg)}
+#pend b{position:absolute;top:0;right:0;background:var(--bg);color:var(--dim);cursor:pointer;padding:0 4px;font-weight:normal}
+#pend b:hover{color:var(--err)}
+#main.drop{outline:1px dashed var(--acc);outline-offset:-4px}
+.ej{height:1.2em;vertical-align:-.25em}
+#epick .res{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+#epick .r{overflow:hidden;white-space:nowrap}
+#epick .r .g{width:auto;min-width:2ch;color:inherit}
+#ac{position:absolute;bottom:100%;left:18px;background:var(--bg);border:1px solid var(--faint);min-width:260px;display:none}
+#ac.show{display:block}
+#ac div{padding:3px 10px}#ac div.sel{background:var(--sel)}
+#in{position:relative}
+.keys{padding:14px 18px;display:grid;grid-template-columns:9ch 1fr;gap:3px 12px}
+.keys b{color:var(--acc);font-weight:normal}
+
+@media (max-width:720px){
+  body{grid-template-columns:1fr}
+  #main{display:none}
+  body.open #list{display:none}body.open #main{display:flex}
+  .m{grid-template-columns:1fr}.m .w{display:none}.m .tl{grid-column:1}.sep{padding-left:18px}
+}
+
+#readall{cursor:pointer;margin-left:8px;color:var(--c2)}#readall:hover{text-decoration:underline}
+/* ===== read / unread (Apple Mail style): a blue dot, a quiet tap or swipe to clear it, always undoable ===== */
+.row{position:relative;transition:background .25s,transform .18s}
+.row::before{content:'';position:absolute;left:3px;top:15px;width:7px;height:7px;border-radius:50%;background:var(--c2);transform:scale(0);transition:transform .22s cubic-bezier(.3,1.6,.5,1)}
+.row.unread::before{transform:scale(1)}
+.row.unread .n{color:var(--hi);font-weight:600}
+.row.unread .p{color:var(--fg)}
+.row.unread .t{color:var(--c2)}
+.row.arrived{animation:arrive 1.2s ease-out}
+@keyframes arrive{0%{background:color-mix(in srgb,var(--c2) 22%,transparent)}100%{background:transparent}}
+/* mark-read button: appears on hover, generous target */
+.row .rd{position:absolute;right:6px;bottom:4px;min-width:26px;height:22px;display:none;align-items:center;justify-content:center;border-radius:11px;font-size:12px;color:var(--dim);border:1px solid var(--faint);background:var(--bg);cursor:pointer;padding:0 6px}
+.row:hover .rd,.row.sel .rd{display:flex}
+.row .rd:hover{color:var(--hi);border-color:var(--c2)}
+.row.unread .rd{color:var(--c2);border-color:color-mix(in srgb,var(--c2) 50%,var(--faint))}
+/* the satisfying bit: dot collapses into a check, row flashes green and settles */
+.row.done{background:color-mix(in srgb,var(--c0) 16%,transparent)}
+.row.done::after{content:'✓';position:absolute;left:1px;top:7px;color:var(--c0);font-size:13px;animation:tick .5s ease-out forwards}
+@keyframes tick{0%{transform:scale(.2);opacity:0}40%{transform:scale(1.35);opacity:1}100%{transform:scale(1);opacity:0}}
+.row.swiping{background:color-mix(in srgb,var(--c0) 10%,transparent)}
+/* undo toast */
+#toast{position:fixed;left:50%;bottom:34px;transform:translate(-50%,20px);opacity:0;pointer-events:none;background:var(--sel);border:1px solid var(--faint);color:var(--fg);padding:8px 14px;border-radius:8px;display:flex;gap:14px;align-items:center;transition:opacity .18s,transform .18s;z-index:20;box-shadow:0 6px 24px rgba(0,0,0,.3)}
+#toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+#toast b{font-weight:normal;color:var(--c2);cursor:pointer}#toast b:hover{text-decoration:underline}
+#toast i{font-style:normal;color:var(--dim);font-size:12px}
+@media (prefers-reduced-motion:reduce){.row,.row::before,#toast{transition:none}.row.arrived,.row.done::after{animation:none}}
+
+.newdiv{display:flex;align-items:center;gap:10px;margin:12px 22px 8px;color:var(--c2);font-size:12px}
+.newdiv::before,.newdiv::after{content:'';flex:1;border-top:1px solid color-mix(in srgb,var(--c2) 45%,transparent)}
+#qbtn{cursor:pointer;user-select:none}#qbtn:hover{color:var(--hi)}#qbtn.on{color:var(--c6)}
+body.quiet #cbtn{opacity:.8}
+
+/* the thing open in the right pane: unmistakable even when the keyboard cursor is elsewhere */
+.row.open{background:color-mix(in srgb,var(--c2) 14%,var(--sel))!important;box-shadow:inset 3px 0 0 var(--c2)!important;opacity:1!important}
+.row.open .n{color:var(--hi)}
+.row.open::after{content:'▸';position:absolute;right:8px;top:9px;color:var(--c2);font-size:12px}
+.row.open .t{margin-right:10px}
+
+.att{grid-column:3;border-left:3px solid var(--faint);padding:4px 10px;margin:4px 0;background:color-mix(in srgb,var(--sel) 50%,transparent);border-radius:0 4px 4px 0;max-width:80ch}
+.att .at{color:var(--hi)}.att .at a{color:var(--hi);text-decoration:none}.att .at a:hover{text-decoration:underline}
+.att .ax{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--fg)}
+.att .af{display:grid;grid-template-columns:1fr 1fr;gap:2px 16px;margin-top:4px}.att .af .wide{grid-column:1/-1}.att .k{color:var(--dim)}
+.att .ai{max-width:min(420px,100%);margin-top:6px;border-radius:3px;display:block}
+
+.row .mu{position:absolute;right:40px;bottom:4px;height:22px;display:none;align-items:center;padding:0 5px;font-size:11px;border-radius:11px;border:1px solid var(--faint);background:var(--bg);cursor:pointer;opacity:.7}
+.row:hover .mu,.row.sel .mu{display:flex}.row .mu:hover{opacity:1}
+.row.muted{opacity:.5}.row.muted .n::after{content:' · muted';color:var(--dim);font-weight:normal}
+.mutedsep{padding:10px 20px;color:var(--dim);font-size:12px;cursor:pointer;user-select:none}.mutedsep:hover{color:var(--hi)}
+
+/* ===== contrast levels (status bar chip / C): soft = original, balanced = default, crisp.
+   Higher levels also widen the gap between "important" and "background" so hierarchy doesn't flatten. ===== */
+html body.ct-balanced{--bg:#1c1d20;--dim:#98938a;--fg:#bdb8af;--hi:#e6e1d6;--c2:#8fb3d6;--c1:#d2b47e}
+html body.ct-crisp{--bg:#18191c;--dim:#a39e95;--fg:#ccc7bd;--hi:#f1ece2;--faint:#303136;--sel:#2a2b30;--c2:#9cc0e6;--c1:#dfbd80;--c0:#9cc597}
+@media (prefers-color-scheme:light){
+  html body.ct-balanced{--bg:#f3f0ea;--dim:#66625b;--fg:#3a3833;--hi:#1f1d1a;--c2:#33608a;--c1:#7d5d22}
+  html body.ct-crisp{--bg:#f6f4ef;--dim:#57534d;--fg:#2c2a27;--hi:#141210;--faint:#d9d4ca;--sel:#e6e1d7;--c2:#285580;--c1:#6f5119}}
+/* hierarchy boost: unread and selected pull further ahead as contrast goes up */
+body.ct-balanced .row.unread .n,body.ct-crisp .row.unread .n{font-weight:700}
+body.ct-balanced .row::before{width:8px;height:8px}
+body.ct-crisp .row::before{width:9px;height:9px;box-shadow:0 0 0 2px color-mix(in srgb,var(--c2) 25%,transparent)}
+body.ct-crisp .row:not(.unread) .n{color:var(--fg)}
+body.ct-crisp .row.sel,body.ct-crisp .row.open{box-shadow:inset 4px 0 0 var(--c2)!important}
+body.ct-crisp .m .u{font-weight:600}
+#ctbtn{cursor:pointer}
+
+/* ===== focus mode (ADHD): toggle with z or the ◐ button; everything below only applies with body.adhd ===== */
+body.adhd{font-size:15px;line-height:1.7;letter-spacing:.01em;
+  /* light-on-dark text renders thinner with greyscale smoothing; default smoothing keeps strokes solid (less halation squinting) */
+  -webkit-font-smoothing:auto}
+/* secondary text lifted to WCAG AA (4.5:1) — the default dim is ~3:1, fine for decoration, too faint to read all day */
+body.adhd{--dim:#8b877f}
+@media (prefers-color-scheme:light){body.adhd{--dim:#6c6862}}
+/* fewer type sizes = less visual noise: everything is either body or small */
+body.adhd .row .p,body.adhd .k,body.adhd .day,body.adhd .xsep,body.adhd #bar,body.adhd .hint,body.adhd .blk,body.adhd .card .k{font-size:13px}
+/* reading ruler: the message under the pointer gets a faint band so the eye doesn't drift lines */
+body.adhd .m:hover,body.adhd .em.open:hover,body.adhd .jc:hover{background:color-mix(in srgb,var(--sel) 70%,transparent)}
+/* chunking: paragraphs inside messages get breathing room */
+body.adhd .x p,body.adhd .x br+br{margin-bottom:8px}
+body.adhd .m .x{white-space:pre-wrap}
+/* the new marker gets louder in focus mode */
+body.adhd .newdiv{color:var(--c1);font-size:13px}
+body.adhd .newdiv::before,body.adhd .newdiv::after{border-top:2px solid color-mix(in srgb,var(--c1) 55%,transparent)}
+/* done-ness: an empty list says so plainly */
+body.adhd .empty{font-size:14px;color:var(--fg)}
+/* one thing at a time: rows you're not on fade back, the selected/hovered one comes forward */
+body.adhd .row{opacity:.55;transition:opacity .12s}
+body.adhd .row.unread,body.adhd .row.sel,body.adhd .row:hover{opacity:1}
+body.adhd .row.sel{background:var(--sel);border-left-width:4px}
+/* read rows lose their preview line: only unread things earn a second line */
+body.adhd .row:not(.unread):not(.sel) .p{display:none}
+body.adhd .row{padding-top:8px;padding-bottom:8px}
+/* unread gets a clear accent bar, not just bold */
+body.adhd .row.unread{border-left:4px solid var(--c1);background:color-mix(in srgb,var(--c1) 7%,transparent)}
+body.adhd .xsep{color:var(--hi);font-size:13px;letter-spacing:.04em;padding-top:14px}
+/* message pane: shorter lines, more air, older messages recede */
+body.adhd .m .x{max-width:72ch}
+body.adhd .m{padding-top:5px;padding-bottom:5px}
+body.adhd #msgs .m:not(:nth-last-child(-n+6)):not(.cur){opacity:.6}
+body.adhd #msgs .m:hover{opacity:1}
+body.adhd .day{color:var(--fg);margin:20px 0 10px}
+/* action bars only when you reach for them */
+body.adhd #mbar,body.adhd #xbar{opacity:0;transition:opacity .15s}
+body.adhd #mmain:hover #mbar,body.adhd #xmain:hover #xbar{opacity:1}
+/* calendar: past hours fade, the now-line is louder */
+body.adhd .nowl{border-top-width:3px}
+body.adhd .blk{font-size:13px}
+/* one calm counter of what needs you */
+#needs{display:none;color:var(--c1)}
+body.adhd #needs{display:inline}
+body.adhd #tabs i{background:var(--c1);color:var(--bg);border-radius:8px;padding:0 6px;font-size:11px}
+/* Claude button: always visible, bottom-right, the pixel creature does a little hop on hover */
+#cbtn{position:fixed;right:18px;bottom:80px;z-index:15;display:flex;align-items:center;gap:9px;padding:9px 14px 9px 11px;border-radius:22px;border:1px solid color-mix(in srgb,#D97757 55%,var(--faint));background:color-mix(in srgb,#D97757 13%,var(--bg));color:var(--hi);font:inherit;font-size:13px;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.28);transition:transform .15s,background .15s}
+#cbtn svg{width:30px;height:21px;display:block;transition:transform .2s cubic-bezier(.3,1.8,.5,1)}
+#cbtn:hover{background:color-mix(in srgb,#D97757 24%,var(--bg));transform:translateY(-1px)}
+#cbtn:hover svg{transform:translateY(-3px)}
+#cbtn:active svg{transform:translateY(1px) scaleY(.9)}
+#cbtn kbd{font:inherit;font-size:11px;color:var(--dim);border:1px solid var(--faint);border-radius:4px;padding:0 5px}
+#cbtn.busy svg{animation:hop .5s ease-in-out infinite}
+@keyframes hop{50%{transform:translateY(-4px)}}
+@media (max-width:720px){#cbtn span,#cbtn kbd{display:none}#cbtn{padding:9px}}
+@media (prefers-reduced-motion:reduce){#cbtn svg,#cbtn.busy svg{transition:none;animation:none}}
+#fbtn{cursor:pointer;user-select:none}#fbtn:hover{color:var(--hi)}body.adhd #fbtn{color:var(--c1)}
+
+/* ===================================================================================================
+   REVAMP (29 Oct): research-backed defaults for everyone. Undo: click "classic" in the status bar,
+   which adds body.classic and every rule below stops applying.
+   - secondary text at WCAG AA (4.5:1), off-white not white, charcoal not black (halation)
+   - two type sizes (14 body / 12.5 small), line-height 1.6–1.7, spacing on a 4px grid
+   - one accent per meaning: blue = unread/new, amber = you/mentions, green = done, Claude orange = AI
+   =================================================================================================== */
+body:not(.classic){--dim:#8b877f;--faint:#2c2d31;--sel:#27282c;-webkit-font-smoothing:auto;font-size:14px;line-height:1.65}
+@media (prefers-color-scheme:light){body:not(.classic){--dim:#6c6862;--faint:#e1ddd4;--sel:#e9e5dd}}
+body:not(.classic) :focus-visible{outline:2px solid var(--c2);outline-offset:-2px}
+/* tabs: clearer active state, counts as small pills */
+body:not(.classic) #tabs{padding:4px 6px 0;gap:2px}
+body:not(.classic) #tabs span{padding:8px 0 9px;font-size:13px;border-radius:6px 6px 0 0;transition:color .12s,background .12s}
+body:not(.classic) #tabs span:hover{background:var(--sel);color:var(--fg)}
+body:not(.classic) #tabs span.on{color:var(--hi);background:var(--sel);border-bottom:2px solid var(--c2)}
+body:not(.classic) #tabs i{font-size:11px;background:color-mix(in srgb,var(--c2) 22%,transparent);color:var(--c2);border-radius:8px;padding:0 6px;margin-left:6px}
+body:not(.classic) #tabs i:empty{display:none}
+/* filter boxes look like inputs */
+body:not(.classic) #q,body:not(.classic) #mq,body:not(.classic) #xq{margin:8px 10px;padding:6px 10px;border:1px solid var(--faint);border-radius:6px;background:color-mix(in srgb,var(--sel) 50%,transparent)}
+body:not(.classic) #lh,body:not(.classic) #xlh{border-bottom:0}
+body:not(.classic) #q:focus,body:not(.classic) #mq:focus,body:not(.classic) #xq:focus{border-color:var(--c2)}
+/* list rows: steady rhythm, name + time on line one, one-line preview, small text second */
+body:not(.classic) .row{padding:9px 14px 9px 18px;border-left:0;margin:1px 6px;border-radius:6px}
+body:not(.classic) .row.sel{background:var(--sel);box-shadow:inset 3px 0 0 var(--c2)}
+body:not(.classic) .row::before{left:6px;top:17px}
+body:not(.classic) .row .l1{gap:9px}
+body:not(.classic) .row .p{font-size:12.5px;margin-top:1px}
+body:not(.classic) .row .t{font-size:12px}
+body:not(.classic) .xsep{font-size:12px;letter-spacing:.06em;text-transform:lowercase;color:var(--dim);padding:14px 20px 4px;border-top:0}
+/* pane headers: title reads as a title */
+body:not(.classic) #head,body:not(.classic) #mhead,body:not(.classic) #xhead{padding:12px 24px;font-size:15px;color:var(--hi);align-items:baseline}
+body:not(.classic) #head .k,body:not(.classic) #mhead .k,body:not(.classic) #xhead .k{font-size:12.5px}
+/* messages: one measure, generous rhythm, ruler on hover */
+body:not(.classic) .m{padding:3px 24px;gap:0 14px}
+body:not(.classic) .m:not(.cont){margin-top:8px}
+body:not(.classic) .m .x{max-width:80ch}
+body:not(.classic) .m:hover{background:color-mix(in srgb,var(--sel) 55%,transparent)}
+body:not(.classic) .m .w{font-size:12px;padding-top:1px}
+body:not(.classic) .day{font-size:12px;margin:18px 0 6px}
+body:not(.classic) .x p{margin:0 0 6px}
+/* input: a proper field */
+body:not(.classic) #in,body:not(.classic) #xin{margin:8px 16px 10px;border:1px solid var(--faint);border-radius:8px;padding:0 10px;background:color-mix(in srgb,var(--sel) 45%,transparent)}
+body:not(.classic) #in:focus-within,body:not(.classic) #xin:focus-within{border-color:color-mix(in srgb,var(--c2) 60%,var(--faint))}
+/* action bars: quieter until wanted */
+body:not(.classic) #mbar span,body:not(.classic) #xbar span{border-radius:4px}
+/* status bar: calm, grouped */
+body:not(.classic) #bar{padding:5px 14px;gap:14px;font-size:12px;align-items:center}
+body:not(.classic) #bar .chips{display:flex;gap:4px}
+body:not(.classic) #bar .chips>span{cursor:pointer;padding:1px 8px;border:1px solid var(--faint);border-radius:10px;color:var(--dim)}
+body:not(.classic) #bar .chips>span:hover{color:var(--hi);border-color:var(--dim)}
+body:not(.classic) #bar .chips>span.on,body:not(.classic) #nbtn.on{color:var(--fg);border-color:color-mix(in srgb,var(--c2) 50%,var(--faint))}
+body:not(.classic) #needs{display:inline;color:var(--c1)}
+body:not(.classic) .keyhint{color:var(--dim)}
+#vbtn{cursor:pointer}
+/* cards, calendar blocks, mail: rounded to match */
+body:not(.classic) .card,body:not(.classic) .blk,body:not(.classic) .em iframe{border-radius:4px}
+body:not(.classic) .em{padding:14px 24px}
+body:not(.classic) .box{border-radius:10px;box-shadow:0 12px 40px rgba(0,0,0,.35)}
+</style></head><body class="focus-list">
+<div id="list"><div id="tabs"><span data-t="slack" class="on">slack<i id="tslack"></i></span><span data-t="mail">mail<i id="tmail"></i></span><span data-t="teams">teams<i id="tteams"></i></span><span data-t="cal">cal</span><span data-t="files">files</span><span data-t="jira">jira<i id="tjira"></i></span></div>
+  <div id="xlh"><input id="xq"></div><div id="xrows"></div>
+  <div id="mlh" style="flex-direction:column"><div class="mbox" id="mbox"></div><input id="mq" placeholder="/ filter · enter searches server"></div><div id="msignin"></div><div id="mrows"></div>
+  <div id="lh"><input id="q" placeholder="/ filter"><span id="newbtn" title="new message (n)">+ new</span></div><div id="rows"></div></div>
+<div id="main">
+  <div id="head"><span class="k">no conversation</span></div>
+  <div id="msgs"><div class="empty">n  new message<br>?  keys</div></div>
+  <div id="pend"></div>
+  <div id="in"><div id="ac"></div><span class="pr">&gt;</span><textarea id="txt" placeholder="i to type"></textarea><span id="abtn" title="attach file (ctrl+u)">📎</span><span id="ebtn" title="insert emoji (ctrl+e)">☺</span><input type="file" id="fpick" multiple hidden></div>
+</div>
+<div id="mmain">
+  <div id="mhead"></div>
+  <div id="mbar"><span data-a="new"><b>c</b> new</span><span data-a="reply"><b>r</b> reply</span><span data-a="replyAll"><b>a</b> all</span><span data-a="forward"><b>f</b> fwd</span><span data-a="archive"><b>e</b> archive</span><span data-a="delete"><b>#</b> delete</span><span data-a="unread"><b>u</b> unread</span><span data-a="flag"><b>s</b> flag</span><span data-a="orig"><b>o</b> original</span><span data-a="readall"><b>M</b> mark all read</span><span data-a="folders"><b>F</b> folders</span></div>
+  <div id="mbody"><div class="empty">c  new email · ?  keys</div></div>
+  <div id="mcomp"><div id="mac"></div><div class="lab" id="mlab"></div>
+    <div id="mtorow"><span class="k">to:</span><span id="mchips"></span><input id="mto" placeholder="name or email"></div>
+    <input id="msubj" placeholder="subject">
+    <textarea id="mtxt" placeholder="write… enter sends · shift+enter new line"></textarea>
+    <div id="mfoot"><span id="msend">↵ send · ⇧↵ new line</span><span id="mattach">📎 attach</span><span id="mfiles"></span><span style="flex:1"></span><span>esc close</span></div>
+    <input type="file" id="mfpick" multiple hidden></div>
+</div>
+<div id="xmain"><div id="xhead"></div><div id="xbar"></div><div id="xbody"></div>
+  <div id="xin"><span id="xpr">&gt;</span><textarea id="xtxt"></textarea></div></div>
+<div class="ov" id="fov"><div class="box"><div class="to"><span class="lab">folder:</span><input id="fq" placeholder="filter"></div><div class="res" id="fres"></div><div class="hint">enter open · esc close</div></div></div>
+<div id="bar"><span id="conn" class="off">○ offline</span><span id="needs"></span><span id="unr"></span><span class="sp"></span><span class="chips"><span id="nbtn" title="desktop notifications for DMs, mentions and your threads">🔕 notify off</span><span id="qbtn" title="pause desktop notifications: 30m → 1h → 2h → off (H)">◑ quiet</span><span id="ctbtn" title="contrast: soft → balanced → crisp (C)">◑ balanced</span><span id="fbtn" title="focus mode (z)">◐ focus</span><span id="vbtn" title="switch back to the previous look">classic</span></span><span class="keyhint">? keys</span></div>
+
+<div class="ov" id="newov"><div class="box">
+  <div class="to"><span class="lab">to:</span><span id="chips"></span><input id="nq" placeholder="name or #channel"></div>
+  <div class="res" id="nres"></div>
+  <div class="r nstart" id="nstart"></div>
+  <div class="hint">type a name · enter adds them · enter on empty box starts · ⌫ remove · esc close</div>
+</div></div>
+
+<div class="ov" id="epick"><div class="box">
+  <div class="to"><span class="lab">react:</span><input id="eq" placeholder="emoji name"></div>
+  <div class="res" id="eres"></div>
+  <div class="hint">enter react · arrows move · esc close</div>
+</div></div>
+
+<div id="lightbox"><img></div>
+<div class="ov" id="askov"><div class="box">
+  <div class="to"><span class="lab" style="display:flex;align-items:center;gap:8px"><span style="width:24px;display:inline-block"><svg viewBox="0 0 10 7" shape-rendering="crispEdges" aria-hidden="true"><rect x="1" y="0" width="8" height="5" fill="#D97757"/><rect x="0" y="2" width="1" height="2" fill="#D97757"/><rect x="9" y="2" width="1" height="2" fill="#D97757"/><rect x="2.5" y="1.2" width="1" height="1.3" fill="#1e1f22"/><rect x="6.5" y="1.2" width="1" height="1.3" fill="#1e1f22"/><rect x="1.5" y="5" width="1" height="2" fill="#D97757"/><rect x="3.5" y="5" width="1" height="2" fill="#D97757"/><rect x="5.5" y="5" width="1" height="2" fill="#D97757"/><rect x="7.5" y="5" width="1" height="2" fill="#D97757"/></svg></span>claude:</span><input id="askq" placeholder="what should Claude do with this? (enter = just look at it)"></div>
+  <div class="hint" id="askctx"></div>
+  <div class="hint">enter opens a new Claude tab in VS Code with the link + context · esc close</div>
+</div></div>
+<button id="cbtn" title="hand this to Claude in VS Code (Q)"><svg viewBox="0 0 10 7" shape-rendering="crispEdges" aria-hidden="true"><rect x="1" y="0" width="8" height="5" fill="#D97757"/><rect x="0" y="2" width="1" height="2" fill="#D97757"/><rect x="9" y="2" width="1" height="2" fill="#D97757"/><rect x="2.5" y="1.2" width="1" height="1.3" fill="#1e1f22"/><rect x="6.5" y="1.2" width="1" height="1.3" fill="#1e1f22"/><rect x="1.5" y="5" width="1" height="2" fill="#D97757"/><rect x="3.5" y="5" width="1" height="2" fill="#D97757"/><rect x="5.5" y="5" width="1" height="2" fill="#D97757"/><rect x="7.5" y="5" width="1" height="2" fill="#D97757"/></svg><span>ask claude</span><kbd>Q</kbd></button>
+<div id="toast"><span id="tmsg"></span><b id="tundo">undo</b><i>u</i></div>
+<div class="ov" id="helpov"><div class="box"><div class="keys">
+  <b>j k</b><span>move (list or messages)</span>
+  <b>enter</b><span>open conversation / open thread on message</span>
+  <b>tab</b><span>switch between list and messages</span>
+  <b>i</b><span>type in current conversation or thread</span>
+  <b>r</b><span>reply in thread to selected message</span>
+  <b>t</b><span>open thread on selected message</span>
+  <b>e</b><span>react with emoji to selected message</span>
+  <b>ctrl+e</b><span>insert emoji into message (or click ☺)</span>
+  <b>@</b><span>mention someone while typing (tab/enter)</span>
+  <b>:</b><span>emoji autocomplete while typing (tab/enter)</span>
+  <b>y l</b><span>copy text / copy link of selected message</span>
+  <b>E D</b><span>edit / delete your message (D twice) · ↑ in empty input edits last</span>
+  <b>⌘v</b><span>paste image/file (or drag in, or 📎 / ctrl+u) · enter sends with your text</span>
+  <b>m</b><span>mute / unmute the selected conversation (or 🔇 on hover)</span>
+  <b>n</b><span>new message (person, group, channel)</span>
+  <b>/</b><span>filter list</span>
+  <b>g G</b><span>top / bottom</span>
+  <b>1–6</b><span>slack · mail · teams · cal · files · jira</span>
+  <b>mail</b><span>c new · r reply · a all · f fwd · e archive · # delete · u unread · s flag · o original look · M mark all read · F folders · m switch mailbox · R refresh · enter send · shift+enter new line</span>
+  <b>cal</b><span>y accept · t maybe · x decline · J join · c new · o open in outlook</span>
+  <b>files</b><span>enter open · ⌫ up · h home · o open in browser · enter in filter searches</span>
+  <b>jira</b><span>b board · enter open · o open in browser · A assign me · c/i comment · → buttons move status · JQL in filter</span>
+  <b>M</b><span>slack: mark all read (or click ✓ mark all read in the bottom bar) · u right after = undo</span>
+  <b>space</b><span>mark selected read / unread (or click ○, or swipe left on a trackpad) · u right after = undo</span>
+  <b>Q</b><span>hand what's on screen to a new Claude tab in VS Code (✦ claude)</span>
+  <b>H</b><span>quiet: pause pop-ups 30m → 1h → 2h → off (◑ quiet)</span>
+  <b>C</b><span>contrast: soft → balanced → crisp (◑ chip)</span>
+  <b>z</b><span>focus mode on/off (ADHD-friendly layout)</span>
+  <b>esc</b><span>back out of thread, input, overlay</span>
+</div></div></div>
+
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+let rows={},users={},me=null,cur=null,thread=null,sel=0,view=[],msgs=[],msel=-1,focus='list';
+// Slack read state lives on the server (seen.json via /api/seen), shared by every tab, the CLI and Claude.
+// Only keys this tab changed are sent, so a stale tab never reverts another tab's reads.
+const seen={};
+const seenDirty=new Set();
+const setSeen=(k,v)=>{seen[k]=v;seenDirty.add(k)};
+const keep=()=>{if(!seenDirty.size)return;const set={};for(const k of seenDirty)set[k]=seen[k]??null;seenDirty.clear();
+  fetch('/api/seen',{method:'POST',body:JSON.stringify({set,force:true})}).catch(()=>{})};
+async function syncSeen(){try{const s=await fetch('/api/seen').then(r=>r.json());
+  // one-time migration of the old per-browser store
+  let old={};try{old=JSON.parse(localStorage.seen||'{}')}catch{}
+  const up={};for(const k in old)if(old[k]&&(!s.seen[k]||+old[k]>+s.seen[k])){s.seen[k]=old[k];up[k]=old[k]}
+  let oldMuted=[];try{oldMuted=JSON.parse(localStorage.muted||'[]')}catch{}
+  for(const id of oldMuted)if(!s.muted.includes(id)){s.muted.push(id);fetch('/api/muted',{method:'POST',body:JSON.stringify({id,on:true})})}
+  if(Object.keys(up).length)await fetch('/api/seen',{method:'POST',body:JSON.stringify({set:up})});
+  try{delete localStorage.seen;delete localStorage.muted}catch{}
+  for(const k in seen)if(!seenDirty.has(k))delete seen[k];
+  for(const k in s.seen)if(!seenDirty.has(k))seen[k]=s.seen[k];
+  muted.clear();for(const id of s.muted)muted.add(id)}catch{}}
+const api=(p,b)=>fetch(p,b?{method:'POST',body:JSON.stringify(b)}:{}).then(r=>r.json());
+const esc=s=>(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const glyph={im:'@',mpim:'&',ch:'#',thread:'↳'};
+
+let emo={},emoList=[];
+const freq=(()=>{try{return JSON.parse(localStorage.efreq||'{}')}catch{return{}}})();
+function emojiHtml(n){const base=n.split('::')[0],v=emo[base];
+  if(!v)return null;
+  if(v.startsWith('http'))return `<img class="ej" src="${esc(v)}" alt=":${esc(base)}:" title=":${esc(base)}:">`;
+  return `<span title=":${esc(base)}:">${v}</span>`}
+async function loadEmoji(){const r=await api('/api/emoji');
+  for(const[n,c]of r.standard)emo[n]=c;
+  for(const[n,u]of Object.entries(r.custom||{}))emo[n]=u.startsWith('http')?u:(emo[u]||u);
+  emoList=Object.keys(emo);if(cur)renderMsgs();renderList()}
+function emojiSearch(q,max=60){q=q.toLowerCase();
+  const hit=emoList.filter(n=>n.includes(q));
+  hit.sort((a,b)=>(freq[b]||0)-(freq[a]||0)||(b.startsWith(q)-a.startsWith(q))||a.length-b.length);
+  return hit.slice(0,max)}
+function bump(n){freq[n]=(freq[n]||0)+1;try{localStorage.efreq=JSON.stringify(freq)}catch{}}
+
+function fmt(t){
+  // Slack sends & < > as entities; decode once so they aren't escaped twice (also makes > quotes work)
+  t=esc((t||'').replace(/&gt;/g,'>').replace(/&lt;/g,'\u2039LT\u203a').replace(/&amp;/g,'&')).replace(/\u2039LT\u203a/g,'&#60;').replace(/:([a-z0-9_+'-]+(?:::skin-tone-\d)?):/g,(m,n)=>emojiHtml(n)||m);
+  return t.replace(/```([\s\S]*?)```/g,(_,c)=>`<pre>${c}</pre>`)
+    .replace(/`([^`\n]+)`/g,'<code>$1</code>')
+    .replace(/&lt;@(\w+)(\|[^&]*)?&gt;/g,(_,id)=>`<span class="mention${id===me?' me':''}">@${esc(users[id]||id)}</span>`)
+    .replace(/&lt;#\w+\|([^&]*)&gt;/g,'<span class="chan">#$1</span>')
+    .replace(/&lt;!(here|channel|everyone)[^&]*&gt;/g,'<span class="mention me">@$1</span>')
+    .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?:;]|$)/g,'$1<b>$2</b>')
+    .replace(/(^|[\s(])_([^_\n]+)_(?=[\s).,!?:;]|$)/g,'$1<i>$2</i>')
+    .replace(/(^|[\s(])~([^~\n]+)~(?=[\s).,!?:;]|$)/g,'$1<s>$2</s>')
+    .replace(/^&gt; ?(.*)$/gm,'<span class="q">$1</span>')
+    .replace(/^[•◦▪] /gm,'  • ')
+    // bare long URLs pasted as text (forwarded emails): short label, full link kept
+    .replace(/(^|[\s(>])(https?:\/\/[^\s<"]{50,})/g,(_,p,u)=>`${p}<a href="${u.replace(/&amp;/g,'&')}" target=_blank title="full link">${shortUrl(u.replace(/&amp;/g,'&'))}</a>`)
+    // <url|label> where the url was hard-wrapped onto several lines (pasted emails): join it back up first
+    .replace(/&lt;(https?:\/\/(?:[^\s<>&]|&(?!gt;|lt;)[a-z#0-9]+;|\n)+?)(?:\|([^&<>\n]*(?:\n[^&<>\n]*)?))?&gt;/g,(_,u,l)=>{u=u.replace(/\n/g,'');const real=u.replace(/&amp;amp;/g,'&').replace(/&amp;/g,'&');return `<a href="${esc(real)}" target=_blank title="${esc(real)}">${l?l.replace(/\n/g,' '):shortUrl(real)}</a>`})
+    .replace(/&lt;(https?:[^|\s]+?)(?:\|([^<]*?))?&gt;/g,(_,u,l)=>`<a href="${u.replace(/&amp;amp;/g,'&amp;')}" target=_blank title="${u}">${l||shortUrl(u.replace(/&amp;amp;/g,'&').replace(/&amp;/g,'&'))}</a>`);
+}
+const plain=t=>(t||'').replace(/<!(here|channel|everyone)[^>]*>/g,'@$1').replace(/:([a-z0-9_+'-]+)(::skin-tone-\d)?:/g,(m,n)=>emo[n]&&!emo[n].startsWith('http')?emo[n]:m).replace(/<@(\w+)[^>]*>/g,(_,id)=>'@'+(users[id]||id)).replace(/<#\w+\|([^>]*)>/g,'#$1').replace(/<(https?:[^|>]+)\|?([^>]*)>/g,(_,u,l)=>l||u).replace(/\s+/g,' ');
+const D=ts=>new Date(ts*1000);
+// ---- deep links: the URL hash names what's on screen, e.g. #slack/C123/1793.000?m=1793.111
+function setHash(parts,sel){
+  const h='#'+parts.filter(x=>x!=null&&x!=='').map(encodeURIComponent).join('/')+(sel?'?m='+encodeURIComponent(sel):'');
+  if(location.hash!==h)history.replaceState(null,'',h)}
+// open whatever a pasted link points at; waits for each tab's data to arrive
+async function followHash(){
+  const raw=location.hash.slice(1);if(!raw)return;
+  const[path,qs]=raw.split('?'),parts=path.split('/').map(decodeURIComponent),sel=new URLSearchParams(qs||'').get('m');
+  const tab=parts[0];if(!['slack','mail','teams','cal','files','jira'].includes(tab))return;
+  setMode(tab);
+  const wait=async f=>{for(let i=0;i<40;i++){const r=f();if(r)return r;await new Promise(r=>setTimeout(r,250))}};
+  if(tab==='slack'&&parts[1]){const r=await wait(()=>rows[parts[1]]);if(!r)return;await open(r,parts[2]||null);
+    if(sel){const i=msgs.findIndex(m=>m.ts===sel);if(i>=0){msel=i;setFocus('msgs')}}}
+  if(tab==='mail'&&parts[2]){if(parts[1]!==mb)switchBox(parts[1]);const c=await wait(()=>convs().find(c=>c.conv===parts[2]));
+    if(c)mailOpen(c);else mailOpen({conv:parts[2],subject:'',count:1,ids:[]})}
+  if(['teams','cal','jira'].includes(tab)&&parts[1]){const id=parts.slice(1).join(tab==='jira'?':':'/');
+    const i=await wait(()=>{const n=xview.findIndex(r=>r.id===id);return n>=0?n+1:0});if(i)xOpen(i-1)}
+}
+// long URLs (esp. Outlook safelinks) become host/path… ; the full URL stays in the tooltip and the href
+function shortUrl(u){try{let x=new URL(u.replace(/&amp;/g,'&'));
+  if(/safelinks\.protection\.outlook\.com$/.test(x.hostname)&&x.searchParams.get('url'))x=new URL(x.searchParams.get('url'));
+  const p=(x.pathname+(x.search?'?…':'')).replace(/\/$/,'');return esc(x.hostname.replace(/^www\./,'')+(p.length>28?p.slice(0,28)+'…':p))}catch{return esc(u.slice(0,40))}}
+function nameColor(k){k=String(k||'');let h=0;for(const c of k)h=(h*31+c.charCodeAt(0))|0;return`var(--c${Math.abs(h)%8})`}
+function richText(t){return esc(t||'').replace(/https?:\/\/[^\s<]+/g,u=>`<a href="${u}" target=_blank>${u}</a>`).replace(/`([^`\n]+)`/g,'<code>$1</code>').replace(/\n/g,'<br>')}
+function when(ts){const d=D(ts),n=new Date(),diff=(n-d)/864e5;
+  if(d.toDateString()===n.toDateString())return d.toTimeString().slice(0,5);
+  if(diff<6)return d.toLocaleDateString('en-GB',{weekday:'short'});
+  return d.toLocaleDateString('en-GB',{day:'numeric',month:'short'})}
+const hm=ts=>D(ts).toTimeString().slice(0,5);
+// muted: still readable, but never unread, never notifies, folded away at the bottom of the list
+const muted=new Set();
+let showMuted=false;
+const isMuted=r=>muted.has(r.kind==='thread'?r.channel:r.id);
+function toggleMute(r){const k=r.kind==='thread'?r.channel:r.id;const was=muted.has(k);was?muted.delete(k):muted.add(k);
+  api('/api/muted',{id:k,on:!was});renderList();toast(was?`unmuted ${label(r)}`:`muted ${label(r)}: no unread, no pop-ups`,()=>toggleMute(r))}
+const unread=r=>!isMuted(r)&&r.last&&r.last.user!==me&&(!seen[r.id]||+r.last.ts>+seen[r.id]);
+const label=r=>r.kind==='ch'?'#'+r.name:r.name;
+
+// ---- list
+function renderList(){
+  const q=$('#q').value.toLowerCase();
+  const all=Object.values(rows).filter(r=>r.last&&(label(r)+' '+(r.parent?.text||'')).toLowerCase().includes(q)).sort((a,b)=>(document.body.classList.contains('adhd')?unread(b)-unread(a):0)||b.last.ts-a.last.ts);
+  const mutedRows=all.filter(isMuted);
+  view=[...all.filter(r=>!isMuted(r)),...(showMuted||q?mutedRows:[])];
+  sel=Math.max(0,Math.min(sel,view.length-1));
+  $('#rows').innerHTML=view.map((r,i)=>{
+    const whoName=r.kind==='im'&&r.last.user!==me?'':(r.last.user===me?'you':r.last.name);
+    const who=whoName?`<span style="color:${r.last.user===me?'var(--dim)':nameColor(r.last.user)}">${esc(whoName)}</span>: `:'';
+    const dmColor=r.kind==='im'&&!unread(r)?`style="color:${nameColor(r.last.user===me?r.id:r.last.user)}"`:'';
+    const name=r.kind==='thread'?`${esc(r.ckind==='ch'?'#'+r.name:r.name)} <i>${esc(plain(r.parent.text).slice(0,40))}</i>`:esc(label(r));
+    return `<div class="row ${r.kind}${i===sel?' sel':''}${cur&&(r.kind==='thread'?thread===r.thread_ts&&cur.id===r.channel:!thread&&cur.id===r.id)?' open':''}${unread(r)?' unread':''}${r._arrived>Date.now()-1500?' arrived':''}${isMuted(r)?' muted':''}" data-i="${i}"><span class="mu" title="${isMuted(r)?'unmute':'mute: hide from unread and pop-ups'} (m)">${isMuted(r)?'🔈':'🔇'}</span><span class="rd" title="${unread(r)?'mark read (space)':'mark unread (space)'}">${unread(r)?'○':'●'}</span>
+      <div class="l1"><span class="g">${glyph[r.kind]}</span><span class="n" ${dmColor}>${name}</span><span class="t">${when(r.last.ts)}</span></div>
+      <div class="p">${who+esc(plain(r.last.text||r.last.preview)||(r.last.files?.length?'📎 '+r.last.files.map(f=>f.name).join(', '):''))}</div></div>`}).join('');
+  if(mutedRows.length&&!q)$('#rows').insertAdjacentHTML('beforeend',`<div class="mutedsep" id="mutedsep">${showMuted?'▾':'▸'} muted · ${mutedRows.length}</div>`);
+  const n=view.filter(unread).length;
+  $('#unr').innerHTML=n?`${n} unread <span id="readall" title="mark all read (M)">✓ mark all read</span>`:'';$('#tslack').textContent=n||'';
+  document.title=(n?`(${n}) `:'')+'slack';
+  $('.row.sel')?.scrollIntoView({block:'nearest'});
+}
+
+// ---- messages
+// quiet: refresh what is on screen (keep-alive resync) without marking it read here or in Slack
+async function open(r,t=null,quiet=false){
+  if(r.kind==='thread'){t=r.thread_ts;r=rows[r.channel]||{id:r.channel,name:r.name,kind:r.ckind}}
+  const seenKey=t?`${r.id}:${t}`:r.id;lastSeenTs=seen[seenKey]||null;
+  cur=r;thread=t;msel=-1;document.body.classList.add('open');
+  setHash(['slack',r.id,t]);
+  $('#head').innerHTML=`<span>${esc(label(r))}</span>`+(t?`<span class="th">↳ thread</span><span class="k">esc back</span>`:`<span class="k">${{im:'direct',mpim:'group',ch:'channel'}[r.kind]||''}</span>`);
+  $('#in').classList.toggle('th',!!t);
+  $('#in .pr').textContent=t?'↳ >':'>';
+  $('#txt').placeholder=t?'reply in thread':'message '+label(r);
+  const seq=open.seq=(open.seq||0)+1;
+  if(!quiet)$('#msgs').innerHTML='<div class="empty">loading…</div>';
+  let res;
+  try{const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),15000);
+    res=await fetch(`/api/history?c=${r.id}${t?'&t='+t:''}`,{signal:ctl.signal}).then(x=>x.json()).finally(()=>clearTimeout(tm))}
+  catch(e){res={error:e.name==='AbortError'?'timed out loading':'could not load: '+e.message}}
+  if(seq!==open.seq)return; // a newer open() won; drop this stale response
+  if(res.error||!Array.isArray(res.msgs)){if(!quiet||!msgs.length){$('#msgs').innerHTML=`<div class="empty">${esc(res.error||'bad response')} · <a href="#" class="retry">retry</a></div>`;$('#msgs .retry').onclick=e=>{e.preventDefault();open(r,t)}}return}
+  renderMsgs.settled=false;msgs=res.msgs;
+  try{renderMsgs()}catch(e){console.error('renderMsgs',e);$('#msgs').innerHTML=`<div class="empty">render error: ${esc(e.message)}</div>`}
+  if(!quiet)markRead();
+  renderList();
+}
+// set when the desktop widget jumps here: opening must not acknowledge; any key/click in the page releases it
+var holdRead=false;
+addEventListener('keydown',()=>{holdRead=false},true);addEventListener('mousedown',()=>{holdRead=false},true);
+function markRead(){if(holdRead)return;
+  const key=thread?`${cur.id}:${thread}`:cur.id, r=rows[key], last=msgs[msgs.length-1];
+  if(!last)return;
+  setSeen(key,r&&r.last?.ts>last.ts?r.last.ts:last.ts);keep();
+  if(!thread)api('/api/read',{channel:cur.id,ts:last.ts});
+}
+const quick=()=>{const top=Object.keys(freq).filter(n=>emo[n]).sort((a,b)=>freq[b]-freq[a]);return[...new Set([...top,'white_check_mark','eyes','raised_hands'])].slice(0,3)};
+function atts(m){if(!m.atts?.length)return'';
+  return m.atts.map(a=>`<div class="att" style="border-left-color:${esc(a.color||'var(--faint)')}">
+    ${a.title?`<div class="at">${a.link?`<a href="${esc(a.link)}" target=_blank>${fmt(a.title)}</a>`:fmt(a.title)}</div>`:''}
+    ${a.text?`<div class="ax">${fmt(a.text)}</div>`:''}
+    ${a.fields.length?`<div class="af">${a.fields.map(f=>`<div class="${f.short?'':'wide'}"><span class="k">${esc(f.title||'')}</span> ${fmt(f.value||'')}</div>`).join('')}</div>`:''}
+    ${a.image?`<img class="ai" src="${esc(a.image)}" loading="lazy" alt="">`:''}
+    ${a.footer?`<div class="k">${fmt(a.footer)}</div>`:''}</div>`).join('')}
+const furl=u=>'/file?u='+encodeURIComponent(u);
+function files(m){if(!m.files?.length)return'';
+  return `<div class="fs">${m.files.map(f=>f.mime.startsWith('image/')&&f.thumb
+    ?`<img src="${furl(f.thumb)}" data-full="${furl(f.url)}" alt="${esc(f.name)}" title="${esc(f.name)}" loading="lazy">`
+    :`<a class="f" href="${furl(f.url)}" target=_blank download="${esc(f.name)}">📎 ${esc(f.name)}</a>`).join('')}</div>`}
+function toolbar(m,i){
+  const q=quick().map(n=>`<span data-a="q" data-n="${esc(n)}" title=":${esc(n)}:">${emojiHtml(n)}</span>`).join('');
+  const mine=m.user===me;
+  return `<div class="bar" data-i="${i}">${q}<i></i><span data-a="react" title="add reaction (e)">☺+</span>`+
+    (thread?'':`<span data-a="thread" title="reply in thread (r)">↳</span>`)+
+    `<span data-a="copy" title="copy text (y)">⧉</span><span data-a="link" title="copy link (l)">⛓</span>`+
+    (mine?`<i></i><span data-a="edit" title="edit (E)">✎</span><span data-a="del" title="delete (D, twice)">✕</span>`:'')+`</div>`}
+async function act(a,m,el){
+  if(a==='q')return react(m,el.dataset.n);
+  if(a==='react')return openEmoji(m);
+  if(a==='thread'){await open(cur,m.ts);return $('#txt').focus()}
+  if(a==='copy'){navigator.clipboard.writeText(plain(m.text));return flash('copied text')}
+  if(a==='link'){const r=await api(`/api/permalink?c=${cur.id}&ts=${m.ts}`);if(r.url){navigator.clipboard.writeText(r.url);flash('copied link')}return}
+  if(a==='edit'){editing=m;const t=$('#txt');t.value=m.text.replace(/<@(\w+)(\|[^>]*)?>/g,(_,id)=>{const n=users[id]||id;mentions[n]=id;return'@'+n}).replace(/<!(here|channel|everyone)>/g,(_,x)=>{mentions[x]='!'+x;return'@'+x});$('#in').classList.add('edit');$('#in .pr').textContent='✎ >';t.focus();return}
+  if(a==='del'){
+    if(!el||el.dataset.sure!=='1'){if(el){el.dataset.sure='1';el.classList.add('warn');el.textContent='sure?'}else if(delArm!==m.ts){delArm=m.ts;return flash('press D again to delete')}else{delArm=null}
+      if(el)return}
+    const r=await api('/api/delete',{channel:cur.id,ts:m.ts});
+    if(r.error)return alertBar(r.error);
+    msgs=msgs.filter(x=>x!==m);renderMsgs();
+  }
+}
+let editing=null,delArm=null;
+function flash(t){const e=$('#unr');e.textContent=t;setTimeout(renderList,2000)}
+function stopEdit(){editing=null;$('#in').classList.remove('edit');$('#in .pr').textContent=thread?'↳ >':'>';$('#txt').value=''}
+let lastSeenTs=null;
+function renderMsgs(){
+  if(cur&&mode==='slack')setHash(['slack',cur.id,thread],msel>=0?msgs[msel]?.ts:null);
+  let h='',prev=null,day='',newShown=false;
+  msgs.forEach((m,i)=>{
+    const d=D(m.ts).toDateString();
+    if(d!==day&&!(thread&&i>0)){h+=`<div class="day">── ${D(m.ts).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})} ──</div>`;day=d;prev=null}
+    if(thread&&i===1)h+=`<div class="sep">── ${msgs.length-1} ${msgs.length===2?'reply':'replies'} ──</div>`,prev=null;
+    if(lastSeenTs&&!newShown&&+m.ts>+lastSeenTs&&m.user!==me){h+=`<div class="newdiv"><span>new since you were here</span></div>`;newShown=true;prev=null}
+    const cont=prev&&prev.user===m.user&&m.ts-prev.ts<300;
+    const reply=thread&&i>0;
+    h+=`<div class="m${m.user===me?' me':''}${cont?' cont':''}${reply?' reply':''}${i===msel?' cur':''}" data-i="${i}">
+      ${toolbar(m,i)}<span class="w">${cont?'':hm(m.ts)}</span><span class="u" style="${m.user===me?'':'color:'+nameColor(m.user)}">${cont?'':esc(m.user===me?'you':m.name)}</span><span class="x">${fmt(m.text)}${m.edited?' <span class=ed>(edited)</span>':''}</span>
+      ${atts(m)}${files(m)}
+      ${m.reactions?.length?`<div class="rx">${m.reactions.map(r=>`<span class="${r.users.includes(me)?'mine':''}" data-i="${i}" data-n="${esc(r.name)}">${emojiHtml(r.name)||':'+esc(r.name)+':'} ${r.count}</span>`).join('')}</div>`:''}
+      ${!thread&&m.replies?`<span class="tl" data-i="${i}">↳ ${m.replies} ${m.replies===1?'reply':'replies'}${m.latest_reply?' · '+when(m.latest_reply):''}</span>`:''}</div>`;
+    prev=m;
+  });
+  $('#msgs').classList.toggle('thread',!!thread);
+  $('#msgs').innerHTML=h||'<div class="empty">no messages yet</div>';
+  const nd=$('#msgs .newdiv');
+  if(msel<0){if(nd&&!renderMsgs.settled){nd.scrollIntoView({block:'center'});renderMsgs.settled=true}else $('#msgs').scrollTop=1e9}else $('.m.cur')?.scrollIntoView({block:'nearest'});
+}
+const atBottom=()=>{const e=$('#msgs');return e.scrollHeight-e.scrollTop-e.clientHeight<60};
+
+// ---- new conversation picker
+let picks=[],nres=[],nsel=0;
+function openNew(){picks=[];$('#nq').value='';$('#newov').classList.add('show');renderNew();$('#nq').focus()}
+function closeOv(){$$('.ov').forEach(o=>o.classList.remove('show'));$('#nq').blur()}
+function renderNew(){
+  const q=$('#nq').value.toLowerCase().replace(/^#/,'');
+  const ppl=Object.entries(users).filter(([id,n])=>id!==me&&!picks.some(p=>p.id===id)&&n.toLowerCase().includes(q)).map(([id,n])=>({id,name:n,kind:'user'}));
+  const chs=picks.length?[]:Object.values(rows).filter(r=>r.kind==='ch'&&r.name.toLowerCase().includes(q)).map(r=>({id:r.id,name:r.name,kind:'ch'}));
+  nres=(q.startsWith('#')||$('#nq').value.startsWith('#')?[...chs]:[...ppl.sort((a,b)=>a.name.length-b.name.length),...chs]).slice(0,40);
+  nsel=Math.min(nsel,Math.max(0,nres.length-1));
+  $('#chips').innerHTML=picks.map(p=>`<span class="chip">${esc(p.name)}</span>`).join(' ');
+  $('#nstart').style.display=picks.length?'block':'none';
+  $('#nstart').textContent=picks.length>1?`start group chat with ${picks.length} people → (enter on empty box)`:`start chat with ${picks[0]?.name||''} → (enter on empty box, or keep adding)`;
+  if(!$('#nq').value&&picks.length){$('#nres').innerHTML='';return}
+  $('#nres').innerHTML=nres.map((r,i)=>`<div class="r${i===nsel?' sel':''}" data-i="${i}"><span class="g">${r.kind==='ch'?'#':'@'}</span>${esc(r.name)}</div>`).join('')||'<div class="r"><span class="g"></span>no match</div>';
+  $('.box .r.sel')?.scrollIntoView({block:'nearest'});
+}
+// picking a person adds them to "to:"; Enter on an empty box (or "start →") opens the DM / group DM
+async function pickNew(clicked){
+  const typed=$('#nq').value.trim(),r=nres[nsel];
+  if(!typed&&!clicked&&!picks.length)return;
+  if(typed||clicked){
+    if(r?.kind==='ch'){closeOv();return go(rows[r.id])}
+    if(r){picks.push(r);$('#nq').value='';nsel=0}
+    return renderNew();
+  }
+  return startNew();
+}
+async function startNew(){
+  if(!picks.length)return;
+  closeOv();
+  const res=await api('/api/open',{users:picks.map(p=>p.id)});
+  if(res.error){alertBar(res.error==='missing_scope'?`missing scope ${res.needed} — add it in the Slack app, reinstall`:res.error);return}
+  rows[res.row.id]=res.row;go(res.row);
+}
+async function go(r){await open(r);setFocus('msgs');$('#txt').focus()}
+function alertBar(t){const e=$('#unr');e.textContent=t;e.style.color='var(--err)';setTimeout(()=>{e.style.color='';renderList()},6000)}
+$('#nq').oninput=()=>{nsel=0;renderNew()};
+$('#nq').onkeydown=e=>{
+  if(e.key==='Escape')closeOv();
+  else if(e.key==='ArrowDown'||(e.ctrlKey&&e.key==='n')){nsel=Math.min(nsel+1,nres.length-1);renderNew()}
+  else if(e.key==='ArrowUp'||(e.ctrlKey&&e.key==='p')){nsel=Math.max(nsel-1,0);renderNew()}
+  else if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)){e.preventDefault();startNew()}
+  else if(e.key==='Enter'||e.key==='Tab'){e.preventDefault();pickNew()}
+  else if(e.key==='Backspace'&&!e.target.value&&picks.length){picks.pop();renderNew()}
+  else return;
+  e.stopPropagation();
+};
+$('#nres').onclick=e=>{const r=e.target.closest('.r[data-i]');if(r){nsel=+r.dataset.i;pickNew(true);$('#nq').focus()}};
+$('#nstart').onclick=()=>startNew();
+$$('.ov').forEach(o=>o.onclick=e=>{if(e.target===o)closeOv()});
+
+// ---- reactions
+async function react(m,name){
+  if(!m||!name)return;
+  const r=m.reactions?.find(x=>x.name===name), remove=!!r?.users.includes(me);
+  applyReaction(m,name,me,!remove);renderMsgs();
+  if(!remove)bump(name);
+  const res=await api('/api/react',{channel:cur.id,ts:m.ts,name,remove});
+  if(res.error&&res.error!=='already_reacted'&&res.error!=='no_reaction'){applyReaction(m,name,me,remove);renderMsgs();alertBar(res.error==='missing_scope'?'missing scope reactions:write, reinstall app':res.error==='invalid_name'?`Slack doesn't know :${name}:`:'reaction failed: '+res.error)}
+}
+function applyReaction(m,name,user,added){
+  m.reactions||=[];let r=m.reactions.find(x=>x.name===name);
+  if(added){if(!r)m.reactions.push(r={name,count:0,users:[]});if(!r.users.includes(user)){r.users.push(user);r.count++}}
+  else if(r&&r.users.includes(user)){r.users=r.users.filter(u=>u!==user);r.count--;if(!r.count)m.reactions=m.reactions.filter(x=>x!==r)}
+}
+let eres=[],esel=0,etarget=null;
+let emode='react';
+function openEmoji(m,mode='react'){emode=mode;etarget=m;$('#epick .lab').textContent=mode==='react'?'react:':'insert:';$('#epick .hint').textContent=mode==='react'?'enter react · arrows move · esc close':'enter insert · shift+enter insert and keep open · esc close';$('#eq').value='';esel=0;$('#epick').classList.add('show');renderEmoji();$('#eq').focus()}
+function renderEmoji(){
+  const q=$('#eq').value.replace(/:/g,'');
+  eres=q?emojiSearch(q,80):[...Object.keys(freq).sort((a,b)=>freq[b]-freq[a]).filter(n=>emo[n]).slice(0,20),...['+1','heart','joy','eyes','pray','tada','white_check_mark','fire','100','thinking_face','raised_hands','ok_hand'].filter(n=>!freq[n])].slice(0,40);
+  esel=Math.min(esel,Math.max(0,eres.length-1));
+  $('#eres').innerHTML=eres.map((n,i)=>`<div class="r${i===esel?' sel':''}" data-i="${i}"><span class="g">${emojiHtml(n)}</span>${esc(n)}</div>`).join('')||'<div class="r">no match</div>';
+  $('#eres .r.sel')?.scrollIntoView({block:'nearest'});
+}
+function pickEmoji(keep){const n=eres[esel];if(!n)return;
+  if(emode==='insert'){insertEmoji(n);if(keep)return;closeOv();return $('#txt').focus()}
+  closeOv();if(etarget)react(etarget,n)}
+let caret=0;
+function insertEmoji(n){const t=$('#txt'),v=t.value,pre=v.slice(0,caret),gap=pre&&!/\s$/.test(pre)?' ':'';
+  const ins=gap+':'+n+': ';t.value=pre+ins+v.slice(caret);caret+=ins.length;t.selectionStart=t.selectionEnd=caret;bump(n)}
+$('#eq').oninput=()=>{esel=0;renderEmoji()};
+$('#eq').onkeydown=e=>{
+  const cols=Math.max(1,Math.round($('#eres').clientWidth/150));
+  if(e.key==='Escape')closeOv();
+  else if(e.key==='Enter'){e.preventDefault();pickEmoji(e.shiftKey)}
+  else if(e.key==='ArrowRight'){esel=Math.min(esel+1,eres.length-1);renderEmoji()}
+  else if(e.key==='ArrowLeft'){esel=Math.max(esel-1,0);renderEmoji()}
+  else if(e.key==='ArrowDown'){esel=Math.min(esel+cols,eres.length-1);renderEmoji()}
+  else if(e.key==='ArrowUp'){esel=Math.max(esel-cols,0);renderEmoji()}
+  else return;
+  e.stopPropagation();
+};
+$('#eres').onclick=e=>{const r=e.target.closest('.r[data-i]');if(r){esel=+r.dataset.i;pickEmoji()}};
+
+// ---- : autocomplete in input
+let ac=[],acsel=0;
+// '@' completes people, ':' completes emoji
+let mentions={};  // display name -> user id, for names picked in this message
+const mfreq=(()=>{try{return JSON.parse(localStorage.mfreq||'{}')}catch{return{}}})();
+function acWord(){const t=$('#txt'),v=t.value.slice(0,t.selectionStart);
+  let m=v.match(/(?:^|\s)@([^\s@]*)$/);if(m)return{kind:'@',w:m[1]};
+  m=v.match(/(?:^|\s):([a-z0-9_+'-]{2,})$/i);return m?{kind:':',w:m[1]}:null}
+function peopleSearch(q){q=q.toLowerCase();
+  const out=Object.entries(users).filter(([id,n])=>id!==me&&n.toLowerCase().includes(q)).map(([id,n])=>({id,n}));
+  out.sort((a,b)=>(mfreq[b.id]||0)-(mfreq[a.id]||0)||(b.n.toLowerCase().startsWith(q)-a.n.toLowerCase().startsWith(q))||a.n.length-b.n.length);
+  return[...['here','channel'].filter(x=>cur?.kind!=='im'&&x.startsWith(q)).map(x=>({id:'!'+x,n:x})),...out].slice(0,8)}
+function renderAc(){const a=acWord();
+  ac=!a?[]:a.kind==='@'?peopleSearch(a.w).map(p=>({...p,kind:'@'})):emojiSearch(a.w,8).map(n=>({n,kind:':'}));
+  acsel=Math.min(acsel,Math.max(0,ac.length-1));
+  $('#ac').classList.toggle('show',ac.length>0);
+  $('#ac').innerHTML=ac.map((x,i)=>`<div class="${i===acsel?'sel':''}">${x.kind==='@'?'@'+esc(x.n):emojiHtml(x.n)+' :'+esc(x.n)+':'}</div>`).join('')}
+function acPick(){const t=$('#txt'),a=acWord(),x=ac[acsel];if(!a||!x)return;
+  const pos=t.selectionStart,start=pos-a.w.length-1;
+  const ins=x.kind==='@'?'@'+x.n+' ':':'+x.n+': ';
+  if(x.kind==='@'){mentions[x.n]=x.id;if(!x.id.startsWith('!')){mfreq[x.id]=(mfreq[x.id]||0)+1;try{localStorage.mfreq=JSON.stringify(mfreq)}catch{}}}else bump(x.n);
+  t.value=t.value.slice(0,start)+ins+t.value.slice(pos);t.selectionStart=t.selectionEnd=start+ins.length;renderAc()}
+// turn picked "@Name" back into Slack's <@U123> markup
+function encodeMentions(text){
+  for(const n of Object.keys(mentions).sort((a,b)=>b.length-a.length)){
+    const id=mentions[n];text=text.split('@'+n).join(id.startsWith('!')?`<${id}>`:`<@${id}>`)}
+  return text}
+
+// ---- pasted / dropped files
+let pending=[];
+function addFiles(list){for(const f of list){pending.push({file:f,name:f.name&&f.name!=='image.png'?f.name:`pasted-${new Date().toISOString().slice(0,19).replace(/:/g,'')}.${(f.type.split('/')[1]||'png').replace('jpeg','jpg')}`,url:f.type.startsWith('image/')?URL.createObjectURL(f):null})}renderPend();$('#txt').focus()}
+function renderPend(){$('#pend').classList.toggle('show',pending.length>0);
+  $('#pend').innerHTML=pending.map((p,i)=>`<div>${p.url?`<img src="${p.url}">`:`<span class=f>📎 ${esc(p.name)}</span>`}<b data-i="${i}" title="remove">✕</b></div>`).join('')}
+$('#pend').onclick=e=>{const b=e.target.closest('b');if(b){const [p]=pending.splice(+b.dataset.i,1);if(p.url)URL.revokeObjectURL(p.url);renderPend()}};
+$('#txt').onpaste=e=>{const fs=[...(e.clipboardData?.files||[])];if(fs.length){e.preventDefault();addFiles(fs)}};
+document.onpaste=e=>{if(e.target===$('#txt')||!cur)return;const fs=[...(e.clipboardData?.files||[])];if(fs.length){e.preventDefault();addFiles(fs)}};
+$('#main').ondragover=e=>{if(cur&&e.dataTransfer.types.includes('Files')){e.preventDefault();$('#main').classList.add('drop')}};
+$('#main').ondragleave=e=>{if(e.target===$('#main')||!$('#main').contains(e.relatedTarget))$('#main').classList.remove('drop')};
+$('#main').ondrop=e=>{$('#main').classList.remove('drop');if(!cur)return;e.preventDefault();addFiles([...e.dataTransfer.files])};
+async function sendFiles(text){
+  const files=pending;pending=[];renderPend();flash(`uploading ${files.length}…`);
+  for(const [i,p] of files.entries()){
+    const q=new URLSearchParams({c:cur.id,name:p.name});if(thread)q.set('t',thread);if(i===0&&text)q.set('text',text);
+    const r=await fetch('/api/upload?'+q,{method:'POST',body:p.file}).then(r=>r.json());
+    if(r.error){pending=files.slice(i);renderPend();if(i===0&&text)$('#txt').value=text;return alertBar(r.error==='missing_scope'?'missing scope files:write, reinstall app':r.error)}
+    if(p.url)URL.revokeObjectURL(p.url);
+  }
+  renderList();
+}
+
+$('#newbtn').onclick=()=>openNew();
+$('#abtn').onmousedown=e=>{e.preventDefault();if(cur)$('#fpick').click()};
+$('#fpick').onchange=e=>{addFiles([...e.target.files]);e.target.value=''};
+
+// ---- desktop notifications: DMs, group DMs, @mentions, threads you're in
+let quietUntil=(()=>{try{return +localStorage.quietUntil||0}catch{return 0}})();
+const canNotify=()=>'Notification'in window&&Notification.permission==='granted'&&Date.now()>quietUntil;
+// every desktop notification also fires the native all-screens overlay
+if('Notification'in window&&!Notification.__alarm){const N=window.Notification;
+  window.__alarms=new Map();
+  window.Notification=class extends N{constructor(t,o={}){super(t,o);const id=Math.random().toString(36).slice(2);__alarms.set(id,this);setTimeout(()=>__alarms.delete(id),36e5);
+    const m=o.meta||{};const hhmm=new Date().toTimeString().slice(0,5);
+    fetch('/api/alarm',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({title:m.who||t,sub:(m.where?m.where+' · ':'')+hhmm,body:o.body||'',id})}).catch(()=>{})}};
+// "where" label shared by Slack notifications, the sent confirmation and the widget
+function slackWhere(row,isThread){const n=(row.name||'').replace(/^[#@&]/,''),k=isThread?row.ckind||row.kind:row.kind;
+  const place=k==='im'?'DM with '+n:k==='mpim'?'group DM: '+n:'#'+n;return 'Slack · '+(isThread?'thread in '+place:place)}
+  window.Notification.__alarm=true}
+function renderQuiet(){const on=Date.now()<quietUntil;$('#qbtn').classList.toggle('on',on);
+  $('#qbtn').textContent=on?`◑ quiet until ${new Date(quietUntil).toTimeString().slice(0,5)}`:'◑ quiet';document.body.classList.toggle('quiet',on)}
+function cycleQuiet(){const steps=[0,30,60,120];const left=Math.max(0,quietUntil-Date.now())/6e4;
+  const next=steps.find(m=>m>left+1)??0;quietUntil=next?Date.now()+next*6e4:0;try{localStorage.quietUntil=quietUntil}catch{}renderQuiet();
+  toast(next?`quiet for ${next} min: no pop-ups, counts still update`:'quiet off')}
+setInterval(renderQuiet,30000);
+function renderNotify(){const b=$('#nbtn');b.classList.toggle('on',canNotify());b.textContent=canNotify()?'🔔 notify':'🔕 notify off'}
+$('#qbtn').onclick=cycleQuiet;
+$('#nbtn').onclick=async()=>{if('Notification'in window&&Notification.permission!=='granted')await Notification.requestPermission();renderNotify()};
+// green "sent as you" overlay: confirms bots/agents posting on your behalf. Skipped when you're looking at that conversation.
+function sentConfirm(row,m,isThread){
+  const viewing=cur&&document.hasFocus()&&!document.hidden&&(isThread?thread===row.thread_ts:cur.id===row.id&&!thread);
+  if(viewing)return;
+  const id=Math.random().toString(36).slice(2);(window.__alarms||=new Map()).set(id,{onclick:()=>{window.focus();open(row)}});
+  fetch('/api/alarm',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({title:'✓ Sent as you',sub:'to '+slackWhere(row,isThread)+' · '+new Date().toTimeString().slice(0,5),body:plain(m.text)||(m.files?.length?'📎 '+m.files.map(f=>f.name).join(', '):''),id,kind:'sent'})}).catch(()=>{})}
+function notify(row,m,isThread){
+  if(canNotify()&&m&&m.user===me)return sentConfirm(row,m,isThread);
+  if(!canNotify()||!m||m.user===me||isMuted(row))return;
+  const key=row.id,mention=(m.text||'').includes('<@'+me+'>')||/<!(here|channel)>/.test(m.text||'');
+  if(!(row.kind==='im'||row.kind==='mpim'||isThread||mention))return;
+  const viewing=cur&&document.hasFocus()&&!document.hidden&&(isThread?thread===row.thread_ts:cur.id===row.id&&!thread);
+  if(viewing)return;
+  const title=(isThread?'↳ ':'')+(row.kind==='ch'||row.ckind==='ch'?'#':'')+row.name+(row.kind==='im'?'':' · '+m.name);
+  const n=new Notification(title,{body:plain(m.text)||(m.files?.length?'📎 '+m.files.map(f=>f.name).join(', '):''),tag:key,silent:false,meta:{who:m.name,where:slackWhere(row,isThread)}});
+  n.onclick=()=>{window.focus();open(row);n.close()};
+}
+
+// ---- input
+$('#txt').onkeydown=async e=>{
+  if(e.ctrlKey&&e.key==='u'){e.preventDefault();return $('#fpick').click()}
+  if(e.ctrlKey&&e.key==='e'){e.preventDefault();return openInsert()}
+  if(ac.length){
+    if(e.key==='Tab'||e.key==='Enter'){e.preventDefault();return acPick()}
+    if(e.key==='ArrowDown'){e.preventDefault();acsel=(acsel+1)%ac.length;return renderAc()}
+    if(e.key==='ArrowUp'){e.preventDefault();acsel=(acsel-1+ac.length)%ac.length;return renderAc()}
+    if(e.key==='Escape'){ac=[];return $('#ac').classList.remove('show')}
+  }
+  if(e.key==='Escape'){if(editing)stopEdit();e.target.blur();return}
+  if(e.key==='Enter'&&!e.shiftKey&&editing){e.preventDefault();const text=e.target.value.trim(),m=editing;if(!text)return;stopEdit();
+    const r=await api('/api/edit',{channel:cur.id,ts:m.ts,text:encodeMentions(text)});mentions={};if(r.error)return alertBar(r.error);m.text=text;m.edited=true;return renderMsgs()}
+  if(e.key==='ArrowUp'&&!e.target.value){const m=[...msgs].reverse().find(x=>x.user===me);if(m){e.preventDefault();return act('edit',m)}}
+  if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();const text=e.target.value.trim();if(!cur)return;
+    const out=encodeMentions(text);mentions={};
+    if(pending.length){e.target.value='';e.target.style.height='';return sendFiles(out)}
+    if(!text)return;
+    e.target.value='';e.target.style.height='';
+    const r=await api('/api/send',{channel:cur.id,text:out,thread_ts:thread||undefined});
+    if(r.error){e.target.value=text;alertBar(r.error)}}
+};
+const openInsert=()=>{if(!cur)return;caret=$('#txt').selectionStart??$('#txt').value.length;openEmoji(null,'insert')};
+$('#ebtn').onmousedown=e=>{e.preventDefault();openInsert()};
+$('#ac').onmousedown=e=>{const d=e.target.closest('#ac div');if(d){e.preventDefault();acsel=[...$('#ac').children].indexOf(d);acPick()}};
+$('#txt').onblur=()=>setTimeout(()=>$('#ac').classList.remove('show'),100);
+$('#txt').oninput=e=>{renderAc();e.target.style.height='';e.target.style.height=Math.max(38,e.target.scrollHeight)+'px'};
+
+// ---- mouse
+$('#rows').onclick=e=>{if(e.target.closest('#mutedsep')){showMuted=!showMuted;return renderList()}
+  const mu=e.target.closest('.mu');if(mu){e.stopPropagation();return toggleMute(view[+mu.closest('.row').dataset.i])}
+  const r=e.target.closest('.row');if(r){sel=+r.dataset.i;setFocus('list');open(view[sel])}};
+$('#msgs').onclick=e=>{const im=e.target.closest('.fs img');if(im){$('#lightbox img').src=im.dataset.full;return $('#lightbox').classList.add('show')}const b=e.target.closest('.bar [data-a]');if(b)return act(b.dataset.a,msgs[+b.closest('.bar').dataset.i],b);if(e.target.closest('.bar'))return;const x=e.target.closest('.rx [data-n]');if(x)return react(msgs[+x.dataset.i],x.dataset.n);const t=e.target.closest('.tl');if(t)return open(cur,msgs[+t.dataset.i].ts);const m=e.target.closest('.m');if(m&&!e.target.closest('a')){msel=+m.dataset.i;setFocus('msgs');renderMsgs()}};
+$('#q').oninput=()=>{sel=0;renderList()};
+
+$('#lightbox').onclick=()=>$('#lightbox').classList.remove('show');
+// ---- keys
+function setFocus(f){focus=f;document.body.classList.toggle('focus-list',f==='list');document.body.classList.toggle('focus-msgs',f==='msgs');if(f==='msgs'&&msel<0)msel=msgs.length-1;renderMsgs()}
+const selMsg=()=>msgs[msel]||msgs[msgs.length-1];
+document.onkeydown=e=>{
+  if(e.metaKey||e.ctrlKey||e.altKey)return;
+  if(e.target.tagName==='TEXTAREA'||e.target===$('#nq')||e.target===$('#eq')||e.target.tagName==='INPUT'&&e.target!==$('#q'))return;
+  if(e.target===$('#q')){
+    if(e.key==='Escape'||e.key==='Enter'){$('#q').blur();if(e.key==='Enter'&&view[sel])open(view[sel])}
+    if(!['ArrowDown','ArrowUp','Escape','Enter'].includes(e.key))return;
+  }
+  if($('#lightbox').classList.contains('show')){$('#lightbox').classList.remove('show');return e.preventDefault()}
+  if($('#helpov').classList.contains('show')){closeOv();return e.preventDefault()}
+  const tabKey=['1','2','3','4','5','6'].indexOf(e.key);
+  if(tabKey>=0&&!$$('.ov.show').length){setMode(['slack','mail','teams','cal','files','jira'][tabKey]);return e.preventDefault()}
+  if(e.key==='C'&&!$$('.ov.show').length){cycleContrast();return e.preventDefault()}
+  if(e.key==='H'&&!$$('.ov.show').length){cycleQuiet();return e.preventDefault()}
+  if(e.key==='Q'&&!$$('.ov.show').length){openAsk();return e.preventDefault()}
+  if(e.key==='z'&&!$$('.ov.show').length){setAdhd(!document.body.classList.contains('adhd'));return e.preventDefault()}
+  if(mode==='mail'&&e.key!=='?'){mailKey(e);return}
+  if(mode!=='slack'&&e.key!=='?'){xKey(e);return}
+  const k=e.key,L=focus==='list'||!cur;
+  if(k==='j'||k==='ArrowDown'){if(L){sel=Math.min(sel+1,view.length-1);renderList()}else{msel=Math.min(msel+1,msgs.length-1);renderMsgs()}}
+  else if(k==='k'||k==='ArrowUp'){if(L){sel=Math.max(sel-1,0);renderList()}else{msel=Math.max(msel-1,0);renderMsgs()}}
+  else if(k==='g'){if(L){sel=0;renderList()}else{msel=0;renderMsgs()}}
+  else if(k==='G'){if(L){sel=view.length-1;renderList()}else{msel=msgs.length-1;renderMsgs()}}
+  else if(k==='Enter'){if(L&&view[sel])open(view[sel]);else if(!L&&!thread&&selMsg())open(cur,selMsg().ts)}
+  else if(k==='Tab'&&cur){setFocus(focus==='list'?'msgs':'list')}
+  else if(k==='t'&&cur&&!thread&&selMsg())open(cur,selMsg().ts);
+  else if(k==='r'&&cur&&selMsg()){const ts=thread||selMsg().ts;(thread?Promise.resolve():open(cur,ts)).then(()=>$('#txt').focus())}
+  else if(k==='m'&&L&&view[sel])toggleMute(view[sel]);
+  else if(k==='M')readAllSlack();
+  else if(k==='e'&&cur&&selMsg())openEmoji(selMsg());
+  else if(k==='y'&&cur&&selMsg())act('copy',selMsg());
+  else if(k==='l'&&cur&&selMsg())act('link',selMsg());
+  else if(k==='E'&&cur&&selMsg()?.user===me)act('edit',selMsg());
+  else if(k==='D'&&cur&&selMsg()?.user===me)act('del',selMsg());
+  else if(k==='i'&&cur)$('#txt').focus();
+  else if(k==='n')openNew();
+  else if(k==='/')$('#q').focus();
+  else if(k==='?')$('#helpov').classList.add('show');
+  else if(k==='z')setAdhd(!document.body.classList.contains('adhd'));
+  else if(k==='Escape'){if(thread)open(cur);else if(focus==='msgs')setFocus('list');else document.body.classList.remove('open')}
+  else return;
+  e.preventDefault();
+};
+
+// ---- read state: one gesture for every tab. Each tab registers how to read/unread one of its rows.
+const readers={};   // mode -> {get(i)->row, isUnread(row), set(row, read)->Promise, render()}
+let undoFn=null,toastT;
+function toast(msg,undo){$('#tmsg').textContent=msg;undoFn=undo;$('#tundo').style.display=$('#toast i').style.display=undo?'':'none';
+  $('#toast').classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>{$('#toast').classList.remove('show');undoFn=null},5000)}
+$('#tundo').onclick=()=>doUndo();
+function doUndo(){if(!undoFn)return false;const f=undoFn;undoFn=null;$('#toast').classList.remove('show');f();return true}
+async function toggleRead(listEl,i){
+  const R=readers[mode];if(!R)return;const row=R.get(i);if(!row)return;
+  const wasUnread=R.isUnread(row),el=listEl.querySelector(`.row[data-i="${i}"]`);
+  if(wasUnread&&el){el.classList.add('done');await new Promise(r=>setTimeout(r,420))}
+  await R.set(row,wasUnread);R.render();
+  toast(wasUnread?'marked read':'marked unread',R.noUndo?null:async()=>{await R.set(row,!wasUnread);R.render()});
+}
+const listOf=()=>({slack:$('#rows'),mail:$('#mrows')}[mode]||$('#xrows'));
+const selIndex=()=>mode==='slack'?sel:mode==='mail'?msel2:xsel;
+// tap target on each row
+document.addEventListener('click',e=>{const b=e.target.closest('.row .rd');if(!b)return;e.stopPropagation();e.preventDefault();toggleRead(listOf(),+b.closest('.row').dataset.i)},true);
+// trackpad swipe left on a row, like Mail
+let swipe={el:null,x:0,t:0};
+document.addEventListener('wheel',e=>{const el=e.target.closest('#rows .row,#mrows .row,#xrows .row[data-i]');
+  if(!el||Math.abs(e.deltaX)<=Math.abs(e.deltaY))return;e.preventDefault();
+  if(swipe.el!==el){swipe.el?.classList.remove('swiping');swipe.el?.style.removeProperty('transform');swipe={el,x:0}}
+  swipe.x+=e.deltaX;el.classList.add('swiping');el.style.transform=`translateX(${-Math.min(60,Math.max(0,swipe.x)/2)}px)`;
+  clearTimeout(swipe.t);swipe.t=setTimeout(()=>{const done=swipe.x>90;el.classList.remove('swiping');el.style.removeProperty('transform');
+    if(done)toggleRead(listOf(),+el.dataset.i);swipe={el:null,x:0}},120)},{passive:false});
+// keyboard: space toggles the selected row, u right after undoes (u is otherwise mail's toggle)
+document.addEventListener('keydown',e=>{
+  if(e.target.matches('input,textarea')||e.metaKey||e.ctrlKey||$$('.ov.show').length)return;
+  if(e.key===' '){e.preventDefault();e.stopImmediatePropagation();toggleRead(listOf(),selIndex())}
+  else if(e.key==='u'&&undoFn){e.preventDefault();e.stopImmediatePropagation();doUndo()}
+},true);
+// every unread row in the list (muted rows are never unread); u right after undoes it here, not in Slack
+function readAllSlack(){
+  const l=view.filter(unread);if(!l.length)return;
+  const prev=l.map(r=>[r,seen[r.id]]);
+  for(const r of l)readers.slack.set(r,true);
+  renderList();toast(`marked ${l.length} read`,()=>{for(const[r,v]of prev)setSeen(r.id,v||'0');keep();renderList()})}
+$('#unr').addEventListener('click',e=>{if(e.target.id==='readall')readAllSlack()});
+readers.slack={get:i=>view[i],isUnread:unread,render:()=>renderList(),
+  async set(r,read){
+    if(read){r._prevSeen=seen[r.id];setSeen(r.id,r.last.ts);if(r.kind!=='thread')api('/api/read',{channel:r.id,ts:r.last.ts})}
+    else{setSeen(r.id,r._prevSeen&&r._prevSeen<r.last.ts?r._prevSeen:'0')}
+    keep()}};
+
+// ---- hand off to Claude Code
+function openAsk(){$('#askq').value='';$('#askctx').textContent=location.hash.length>1?'link: '+location.href:'nothing selected: Claude gets the current tab only';$('#askov').classList.add('show');$('#askq').focus()}
+async function sendAsk(){const ask=$('#askq').value.trim();closeOv();flash('opening Claude…');$('#cbtn').classList.add('busy');
+  const r=await api('/api/claude',{url:location.href,ask});$('#cbtn').classList.remove('busy');if(r.error)return alertBar('claude: '+r.error);toast('opened in VS Code · press enter there to start')}
+$('#askq').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();sendAsk()}else if(e.key==='Escape')closeOv();e.stopPropagation()};
+$('#cbtn').onclick=openAsk;
+
+// ---- look: revamp (default) or classic
+function setClassic(on){document.body.classList.toggle('classic',on);try{localStorage.classic=on?'1':''}catch{}$('#vbtn').textContent=on?'new look':'classic';$('#vbtn').title=on?'switch to the revamped look':'switch back to the previous look'}
+$('#vbtn').onclick=()=>setClassic(!document.body.classList.contains('classic'));
+try{if(localStorage.classic)setClassic(true)}catch{}
+
+// ---- contrast level
+const CT=['soft','balanced','crisp'];
+function setContrast(l){CT.forEach(x=>document.body.classList.remove('ct-'+x));if(l!=='soft')document.body.classList.add('ct-'+l);
+  try{localStorage.contrast=l}catch{}$('#ctbtn').textContent='◑ '+l}
+function cycleContrast(){const cur=(()=>{try{return localStorage.contrast}catch{}})()||'balanced';const n=CT[(CT.indexOf(cur)+1)%CT.length];setContrast(n);toast('contrast: '+n,()=>setContrast(cur))}
+$('#ctbtn').onclick=cycleContrast;
+setContrast((()=>{try{return localStorage.contrast}catch{}})()||'balanced');
+
+// ---- focus mode
+function setAdhd(on){document.body.classList.toggle('adhd',on);try{localStorage.adhd=on?'1':''}catch{}$('#fbtn').textContent=on?'◐ focus on':'◐ focus';renderList();needs()}
+$('#fbtn').onclick=()=>setAdhd(!document.body.classList.contains('adhd'));
+try{if(localStorage.adhd)document.body.classList.add('adhd')}catch{}
+// total of everything waiting on you, across tabs
+function needs(){const n=['tslack','tmail','tteams','tjira'].reduce((a,id)=>a+(+$('#'+id)?.textContent||0),0);$('#needs').textContent=n?`${n} need you`:'all clear'}
+setInterval(needs,5000);
+
+// ---- live
+function setLive(on){const c=$('#conn');c.className=on?'on':'off';c.textContent=on?'● live':'○ offline'}
+addEventListener('visibilitychange',()=>{if(!document.hidden)syncSeen().then(renderList)});
+async function load(){await syncSeen();const s=await api('/api/state');me=s.me;users=s.users;rows={};for(const r of s.rows)rows[r.id]=r;setLive(s.live);renderList()}
+(async()=>{
+  await load();
+  loadEmoji();renderNotify();renderQuiet();
+  // ---- keep-alive: one stream, watched. The server pings every 15s; 40s of silence = dead, so reconnect
+  // and resync (list + whatever is open), since anything sent while we were deaf was missed.
+  let es,lastBeat=Date.now(),hiddenAt=0;
+  const resync=async()=>{await load();if(mode==='slack'&&cur){const keep=msel;await open(cur,thread,true);msel=keep}};
+  // One /events stream per browser, not per tab: Chrome allows only 6 connections per host, so
+  // several hub tabs each holding an EventSource starve every other request (UI hangs, blank panes).
+  // The tab holding the 'hub-sse' lock owns the stream and relays events to the others.
+  const bc='BroadcastChannel' in window?new BroadcastChannel('hub-events'):null;let leader=!bc||!navigator.locks;
+  if(bc)bc.onmessage=e=>{if(leader)return;if(e.data==='__open'){lastBeat=Date.now();return resync()}onEvent({data:e.data})};
+  function connect(){
+    if(!leader)return;
+    es?.close();es=new EventSource('/events');lastBeat=Date.now();
+    es.onopen=()=>{lastBeat=Date.now();bc?.postMessage('__open');resync()};
+    es.onerror=()=>setLive(false);
+    es.onmessage=e=>{bc?.postMessage(e.data);onEvent(e)};
+  }
+  if(!leader)navigator.locks.request('hub-sse',()=>new Promise(()=>{leader=true;connect()}));
+  setInterval(()=>{if(Date.now()-lastBeat>40000){setLive(false);connect()}},5000);
+  // back from sleep or another tab after a while: resync even if the stream looks fine
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)hiddenAt=Date.now();else if(hiddenAt&&Date.now()-hiddenAt>60000){if(Date.now()-lastBeat>20000)connect();else resync()}});
+  window.addEventListener('online',()=>connect());
+  if(leader)connect();
+  function onEvent(e){lastBeat=Date.now();const d=JSON.parse(e.data);if(d.type==='goto'){holdRead=true;history.replaceState(null,'',d.hash);followHash();return}if(d.type==='alarmclick'){const n=window.__alarms?.get(d.id);if(n?.onclick)n.onclick();return}
+    if(d.type==='ping')return setLive(d.live);
+    if(d.type==='reload')return load();
+    if(d.type==='live')return setLive(d.live);
+    if(d.type.startsWith('mail-'))return mailEvent(d);
+    if(d.type.startsWith('teams-'))return m365Event(d);
+    if(d.type.startsWith('jira-'))return jiraEvent(d);
+    if(d.type==='changed'){if(cur&&d.channel===cur.id){const m=msgs.find(x=>x.ts===d.msg.ts);if(m){m.text=d.msg.text;m.edited=true;renderMsgs()}}return}
+    if(d.type==='deleted'){if(cur&&d.channel===cur.id){msgs=msgs.filter(x=>x.ts!==d.ts);renderMsgs()}return}
+    if(d.type==='reaction'){if(cur&&d.channel===cur.id){const m=msgs.find(x=>x.ts===d.ts);if(m){applyReaction(m,d.name,d.user,d.added);renderMsgs()}}return}
+    if(d.row){d.row._arrived=d.msg&&d.msg.user!==me?Date.now():0;rows[d.row.id]=d.row}
+    if(d.type==='msg'||d.type==='reply')notify(d.row||rows[d.channel]||{id:d.channel,name:'',kind:'ch'},d.msg,d.type==='reply'&&!!d.row);
+    if(cur&&d.msg&&(d.channel||d.row?.id)===cur.id){
+      const m=d.msg,inThread=m.thread_ts&&m.thread_ts!==m.ts;
+      if(thread?m.thread_ts===thread:!inThread||d.type==='msg'){
+        if(!msgs.some(x=>x.ts===m.ts)){const b=atBottom();msgs.push(m);renderMsgs();if(b)$('#msgs').scrollTop=1e9}
+        if(document.hasFocus())markRead();
+      }else if(!thread&&inThread){const p=msgs.find(x=>x.ts===m.thread_ts);if(p){p.replies=(p.replies||0)+1;p.latest_reply=m.ts;renderMsgs()}}
+    }
+    renderList();
+  }
+})();
+</script><script src="mail.js"></script><script src="m365.js"></script><script src="jira.js"></script>
+<script>
+// hide tabs whose source is off (HUB_SOURCES in .env), then open the last-used or first visible tab
+const SRC={slack:'slack',mail:'m365',teams:'m365',cal:'m365',files:'m365',jira:'jira'};
+fetch('/api/config').then(r=>r.json()).catch(()=>({sources:Object.values(SRC)})).then(({sources})=>{
+  const on=Object.keys(SRC).filter(t=>sources.includes(SRC[t]));
+  for(const el of document.querySelectorAll('#tabs span'))if(!on.includes(el.dataset.t))el.style.display='none';
+  addEventListener('hashchange',followHash);
+  if(location.hash.length>1)followHash();
+  else{const last=(()=>{try{return localStorage.mode}catch{}})();setMode(on.includes(last)?last:on[0]||'slack')}
+});
+</script></body></html>

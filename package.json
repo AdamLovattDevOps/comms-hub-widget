@@ -1,0 +1,19 @@
+{
+  "name": "comms-hub",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "hub": "node hub.mjs"
+  },
+  "dependencies": {
+    "@azure/msal-node": "2.16.2",
+    "@slack/socket-mode": "2.0.4",
+    "@slack/web-api": "7.9.1",
+    "dotenv": "16.4.7",
+    "emoji-datasource": "15.1.2"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

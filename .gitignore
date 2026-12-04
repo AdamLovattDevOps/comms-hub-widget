@@ -1,0 +1,21 @@
+# dependencies
+node_modules/
+
+# secrets and per-machine config: never commit
+.env
+.env.*
+!.env.example
+*-token.json
+mail-token.json
+
+# local data (message cache, logs)
+cache.json
+*.log
+.DS_Store
+
+# built binaries and local state
+widget/widget
+alarm/alarm
+claude-briefs/
+*.bak
+seen.json
